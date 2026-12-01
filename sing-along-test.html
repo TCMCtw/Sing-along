@@ -76,7 +76,7 @@ window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener(
   </div>
 </div>
 <div id="fbrow" style="margin:6px 0;font-size:14px">音準回饋 Feedback（可同時開 both can be on）：<button type="button" id="fbA">A 即時線條 Live line</button> <button type="button" id="fbB">B 唱完色條圖 Chart</button></div>
-<div id="endnote" style="display:none;font-size:20px;font-weight:700;color:#4ADE80;text-align:center;margin:6px 0"></div><div style="font-size:11px;color:var(--mut);text-align:right">試用版 build 2026-12-01 15:40</div>
+<div id="endnote" style="display:none;font-size:20px;font-weight:700;color:#4ADE80;text-align:center;margin:6px 0"></div><div style="font-size:11px;color:var(--mut);text-align:right">試用版 build 2026-12-01 15:45</div>
 <canvas id="roll" width="720" height="240"></canvas><canvas id="spec" width="720" height="90"></canvas>
 <div class="note">上：目標音（橘線）與你的音高（連續的線：綠＝準、黃＝稍偏、紅＝偏離；每個音唱完會畫出平均線與起伏範圍），白線＝現在位置；下：頻譜（橘線），白色虛線＝目標頻率。目標音為十二平均律。 Top: target notes (orange) and your pitch (a continuous line: green in tune, yellow slightly off, red off; a mean line and spread band are drawn per note); white line = now. Bottom: spectrum, dashed white = target. Targets are 12-TET.<br>唱的時候畫面不顯示偏差文字，避免干擾；按「停止」或唱完後會顯示評分，並可下載記錄檔。 No deviation text is shown while you sing; after Stop (or at the end) you get a score and can download a record file.</div>
 <div class="note" id="astat" style="font-weight:600;color:var(--gold)"></div><div class="note" id="amode"></div>
@@ -1402,7 +1402,7 @@ function render(){const L=$('list');L.innerHTML='';
 <div class="row"><label>音量</label><input type="range" class="rv" min="0" max="150" value="${t.vol*100}"><span class="val vv">${Math.round(t.vol*100)}%</span></div>
 <div class="row"><label>左右</label><input type="range" class="rp" min="-100" max="100" value="${t.pan*100}"><span class="val pv">${t.pan*100}</span></div>
 <div class="note">${t.accomp?'伴奏（無目標音，不比對音準） accompaniment, no target pitch':t.notes.length+' 音 notes · '+nn(t.lo)+'–'+nn(t.hi)} · ${esc(t.file)}${t.kind==='audio'&&!t.accomp?' · 音檔 audio · 有聲 voiced '+Math.round(t.voiced*100)+'%':''}${t.warn?'<br><b style="color:#FFB84D">⚠ '+t.warn+'</b>':''}</div>`;
-  const rd=d.querySelector('input[type=radio]');if(rd)rd.onchange=()=>{S.me=t.id;S.tracks.forEach(x=>{x.mute=x.id!==t.id});S.trace=[];render();applyAll();info()};
+  const rd=d.querySelector('input[type=radio]');if(rd)rd.onchange=()=>{S.me=t.id;S.tracks.forEach(x=>{x.mute=x.id!==t.id});if(S.playing)stop();S.trace=[];S.lastRec=null;S.lastPos=0;S.ended=false;S.stoppedEarly=false;const bx=$('result');if(bx)bx.innerHTML='';const en=$('endnote');if(en)en.style.display='none';render();applyAll();info()};
   d.querySelector('.n').oninput=e=>t.name=e.target.value;
   d.querySelector('.rv').oninput=e=>{t.vol=e.target.value/100;d.querySelector('.vv').textContent=e.target.value+'%';applyLive(t)};
   d.querySelector('.rp').oninput=e=>{t.pan=e.target.value/100;d.querySelector('.pv').textContent=e.target.value;applyLive(t)};
