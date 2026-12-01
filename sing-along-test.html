@@ -76,7 +76,7 @@ window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener(
   </div>
 </div>
 <div id="fbrow" style="margin:6px 0;font-size:14px">音準回饋 Feedback（可同時開 both can be on）：<button type="button" id="fbA">A 即時線條 Live line</button> <button type="button" id="fbB">B 唱完色條圖 Chart</button></div>
-<div id="endnote" style="display:none;font-size:20px;font-weight:700;color:#4ADE80;text-align:center;margin:6px 0"></div><div style="font-size:11px;color:var(--mut);text-align:right">試用版 build 2026-12-01 16:00</div>
+<div id="endnote" style="display:none;font-size:20px;font-weight:700;color:#4ADE80;text-align:center;margin:6px 0"></div><div style="font-size:11px;color:var(--mut);text-align:right">試用版 build 2026-12-01 16:10</div>
 <canvas id="roll" width="720" height="240"></canvas><canvas id="spec" width="720" height="90"></canvas>
 <div class="note">上：目標音（橘線）與你的音高（連續的線：綠＝準、黃＝稍偏、紅＝偏離；每個音唱完會畫出平均線與起伏範圍），白線＝現在位置；下：頻譜（橘線），白色虛線＝目標頻率。目標音為十二平均律。 Top: target notes (orange) and your pitch (a continuous line: green in tune, yellow slightly off, red off; a mean line and spread band are drawn per note); white line = now. Bottom: spectrum, dashed white = target. Targets are 12-TET.<br>唱的時候畫面不顯示偏差文字，避免干擾；按「停止」或唱完後會顯示評分，並可下載記錄檔。 No deviation text is shown while you sing; after Stop (or at the end) you get a score and can download a record file.</div>
 <div class="note" id="astat" style="font-weight:600;color:var(--gold)"></div><div class="note" id="amode"></div>
@@ -1423,21 +1423,52 @@ const AUD=/\.(mp3|wav|m4a|aac|flac|ogg|oga|opus|aif|aiff|mp4|webm|weba|wma)$/i,y
 async function analyze(buf,prog){
  const sr0=buf.sampleRate,D=4,sr=sr0/D,A=buf.getChannelData(0),B=buf.numberOfChannels>1?buf.getChannelData(1):A,len=Math.floor(buf.length/D),x=new Float32Array(len);
  for(let i=0;i<len;i++){let s=0;for(let k=0;k<D;k++){const j=i*D+k;s+=A[j]+B[j]}x[i]=s/(2*D)}
- const N=512,hop=Math.round(sr*0.02),mx=Math.floor(sr/80),mn=Math.floor(sr/1000),nf=Math.max(0,Math.floor((len-N-mx-2)/hop)),ht=hop*D/sr0,off=(N/2)*D/sr0,d=new Float32Array(mx+2),raw=new Array(nf).fill(null);
- for(let f=0;f<nf;f++){const s=f*hop;let e=0;for(let i=0;i<N;i++)e+=x[s+i]*x[s+i];
-  if(Math.sqrt(e/N)>=0.006){let sum=0,tau=-1,prev=1;
+ const N=512,hop=Math.round(sr*0.02),mx=Math.floor(sr/80),mn=Math.floor(sr/1000),nf=Math.max(0,Math.floor((len-N-mx-2)/hop)),ht=hop*D/sr0,off=(N/2)*D/sr0,d=new Float32Array(mx+2),raw=new Array(nf).fill(null),rmsA=new Float32Array(nf);
+ for(let f=0;f<nf;f++){const s=f*hop;let e=0;for(let i=0;i<N;i++)e+=x[s+i]*x[s+i];rmsA[f]=Math.sqrt(e/N);
+  if(rmsA[f]>=0.006){let sum=0,tau=-1,prev=1;
    for(let t=1;t<=mx+1;t++){let q=0;for(let i=0;i<N;i++){const y=x[s+i]-x[s+i+t];q+=y*y}d[t]=q;sum+=q;const cm=q*t/sum;
     if(tau<0){if(t>=mn&&cm<0.15){tau=t;prev=cm}}else if(cm<prev){tau=t;prev=cm}else break}
    if(tau>=2){const x0=d[tau-1],x1=d[tau],x2=d[tau+1],den=2*(x0-2*x1+x2),fr=sr/(tau+(den?(x0-x2)/den:0));raw[f]=69+12*Math.log2(fr/440)}}
   if(f%80===0){prog&&prog(f/nf);await yieldNow()}}
  const med=raw.map((v,i)=>{if(v==null)return null;const w=[];for(let k=i-2;k<=i+2;k++)if(raw[k]!=null)w.push(raw[k]);w.sort((p,q)=>p-q);return Math.abs(v-w[w.length>>1])>3?null:v});
- const snap=$('snap').checked,notes=[],contour=[];let seg=null,gap=0,voiced=0;
- const cmed=v=>{const s=[...v].sort((p,q)=>p-q);return s[s.length>>1]};
- const flush=()=>{if(seg&&seg.v.length>=4){const v=seg.v,sm=v.map((_,i)=>{let s=0,c=0;for(let k=Math.max(0,i-4);k<=Math.min(v.length-1,i+4);k++){s+=v[k];c++}return s/c});let m=cmed(sm);if(snap)m=Math.round(m);notes.push({s0:off+seg.s*ht-ht/2,s1:off+seg.e*ht+ht/2,m,t0:0,t1:0,ch:0})}seg=null;gap=0};
- for(let i=0;i<nf;i++){const v=med[i];if(v==null){if(seg&&++gap>3)flush();continue}
+ const snap=$('snap').checked,contour=[];let voiced=0;
+ const cmed=v=>{const s2=[...v].sort((p,q)=>p-q);return s2[s2.length>>1]};
+ // 切音（與 sing-back 相同做法）：八度折回、音高跳變切、能量凹陷回升切（同音連唱）、連音階平台切
+ const segs=[];let seg=null,gap=0,jump=0,dip=0;
+ const closeCur=()=>{if(seg&&seg.v.length)segs.push(seg);seg=null;gap=0;jump=0;dip=0};
+ for(let i=0;i<nf;i++){const v=med[i];if(v==null){if(seg&&++gap>3)closeCur();continue}
   voiced++;contour.push([off+i*ht,v]);
-  if(seg&&Math.abs(v-cmed(seg.v))<=0.6){seg.v.push(v);seg.e=i;gap=0}else{flush();seg={s:i,e:i,v:[v]}}}
- flush();return{notes,contour,voiced:nf?voiced/nf:0}}
+  if(!seg){seg={s:i,e:i,v:[v],rs:[rmsA[i]],max:rmsA[i]};continue}
+  const ref=cmed(seg.v.slice(-9)),wasGap=gap>0;gap=0;
+  let m2=v;const od=m2-ref;if(Math.abs(Math.abs(od)-12)<0.7&&seg.v.length>3)m2=m2-12*Math.round(od/12);
+  let split=false,why='';
+  if(Math.abs(m2-ref)>0.75){jump++;if(jump>=4){split=true;why='jump'}}else jump=0;
+  const r=rmsA[i];
+  if(r<0.62*seg.max)dip++;else{if(dip>=2&&r>0.78*seg.max){split=true;why='dip'}if(dip<2)dip=0}
+  if(wasGap&&dip>=2){split=true;why=why||'gap'}
+  if(split){if(jump>=4){seg.v.splice(-3);seg.rs.splice(-3);seg.e-=3}closeCur();seg={s:i,e:i,v:[m2],rs:[r],max:r,src:why};continue}
+  seg.v.push(m2);seg.rs.push(r);seg.e=i;if(r>seg.max)seg.max=r;if(r>=0.78*seg.max)dip=0}
+ closeCur();
+ const stepSplit=sg=>{const L=sg.v.length,W=8;if(L<2*W+2)return[sg];
+  const sm=sg.v.map((_,i)=>cmed(sg.v.slice(Math.max(0,i-2),i+3)));
+  const mean=(a,b)=>{let t=0;for(let i=a;i<b;i++)t+=sm[i];return t/(b-a)};
+  let bi=-1,bd=0;for(let i=W;i<=L-W;i++){const dd=Math.abs(mean(i,i+W)-mean(i-W,i));if(dd>bd){bd=dd;bi=i}}
+  if(bd<0.7||bi<0)return[sg];
+  const cut=(a,b)=>({s:sg.s+a,e:sg.s+b-1,v:sg.v.slice(a,b),rs:sg.rs.slice(a,b),max:sg.max});
+  return stepSplit(cut(0,bi)).concat(stepSplit(cut(bi,L)))};
+ let fin=[];segs.forEach(sg=>stepSplit(sg).forEach(p=>fin.push(p)));
+ const wmed=(ms,ws)=>{const pr=ms.map((v,i)=>[v,ws[i]||0]).sort((p,q)=>p[0]-q[0]);let tw=0;pr.forEach(p=>tw+=p[1]);if(!pr.length)return NaN;if(tw<=0)return pr[pr.length>>1][0];let cw=0;for(let i=0;i<pr.length;i++){cw+=pr[i][1];if(cw>=tw/2)return pr[i][0]}return pr[pr.length-1][0]};
+ const pitchOf=sg=>{const a=Math.floor(sg.v.length*0.2),b=Math.max(a+1,Math.ceil(sg.v.length*0.85));return wmed(sg.v.slice(a,b),sg.rs.slice(a,b))};
+ let items=fin.map(sg=>({sg,m:pitchOf(sg)}));
+ // 滑音殘段：很短、音高落在前後音之間的段不算一個音
+ for(let again=true;again;){again=false;for(let i=1;i+1<items.length;i++){if(items[i].sg.src==='dip')continue;const w=1.5,lo=Math.min(items[i-1].m,items[i+1].m)-w,hi=Math.max(items[i-1].m,items[i+1].m)+w,dur=(items[i].sg.e-items[i].sg.s+1)*ht;if(dur<=0.12&&items[i].m>=lo&&items[i].m<=hi){items.splice(i,1);again=true;break}}}
+ items=items.filter(it=>(it.sg.e-it.sg.s+1)*ht>=0.085&&it.sg.v.length>=4);
+ // 收音尾殘影：很短、緊貼前音、音量明顯小、音高近的段併回前音
+ const meanR=it=>it.sg.rs.length?it.sg.rs.reduce((a,b)=>a+b,0)/it.sg.rs.length:0;
+ for(let i=1;i<items.length;i++){const p=items[i-1],c2=items[i],gapS=(c2.sg.s-p.sg.e)*ht,cd=(c2.sg.e-c2.sg.s+1)*ht;
+  if(cd<0.2&&gapS<0.08&&Math.abs(c2.m-p.m)<=1.5&&meanR(c2)<0.6*meanR(p)){p.sg.e=c2.sg.e;p.sg.v=p.sg.v.concat(c2.sg.v);p.sg.rs=p.sg.rs.concat(c2.sg.rs);p.m=pitchOf(p.sg);items.splice(i,1);i--}}
+ const notes=items.map(it=>{let m=it.m;if(snap)m=Math.round(m);return{s0:off+it.sg.s*ht-ht/2,s1:off+it.sg.e*ht+ht/2,m,t0:0,t1:0,ch:0}});
+ return{notes,contour,voiced:nf?voiced/nf:0}}
 async function addAudio(fl){const bad=[],warn=[];let added=0;const acc=$('accomp').checked;const n0=S.tracks.length;
  for(const f of fl){if(!AUD.test(f.name)&&!/^(audio|video)\//.test(f.type||'')){bad.push(f.name+'（不是音訊檔 not audio）');continue}
   try{const c=ac();$('fnote').style.color='';$('fnote').textContent='解碼中 Decoding '+f.name+'…';await yieldNow();
@@ -1527,9 +1558,11 @@ function scoreRows(r){const rows=r.rows,nts=r.me,n=rows.length,st={tgt:0,voiced:
  const dt=i=>{if(!i)return 0;const d=rows[i][0]-rows[i-1][0];return d>0&&d<=0.3?d:0},idx=rows.map(a=>a[9]),dev=rows.map(a=>typeof a[5]==='number'?a[5]:null);
  for(let i=0;i<n;i++){const k=idx[i];if(k==null||k<0)continue;const nt=nts[k];if(rows[i][1]-nt.s0>=grace(nt))st.counted[i]=true}
  const med=v=>{v.sort((a,b)=>a-b);const m=v.length>>1;return v.length%2?v[m]:(v[m-1]+v[m])/2},ab=[];
- for(let i=0;i<n;i++){const k=idx[i];if(k==null||k<0)continue;const w=dt(i);let pn=st.notes.get(k);if(!pn){pn={m:nts[k].m+r.shift,s0:nts[k].s0,t:0,v:0,va:0,ok:0,sum:0,sq:0};st.notes.set(k,pn)}
-  if(dev[i]!=null)pn.va+=w;
-  if(!st.counted[i])continue;st.tgt+=w;pn.t+=w;
+ const kx=rows.map(a=>{const k=a[9];if(k!=null&&k>=0)return k;const p=a[1];let best=-1,bd=0.15+1e-9;for(let j=0;j<nts.length;j++){const d=p<nts[j].s0?nts[j].s0-p:(p>nts[j].s1?p-nts[j].s1:0);if(d<bd){bd=d;best=j}}return best});
+ for(let i=0;i<n;i++){const w=dt(i),ke=kx[i];if(ke!=null&&ke>=0&&dev[i]!=null){let pe=st.notes.get(ke);if(!pe){pe={m:nts[ke].m+r.shift,s0:nts[ke].s0,t:0,v:0,va:0,ok:0,sum:0,sq:0,bin:new Map()};st.notes.set(ke,pe)}
+  pe.va+=w;const bb=Math.round(dev[i]/50);pe.bin.set(bb,(pe.bin.get(bb)||0)+w)}
+  const k=idx[i];if(k==null||k<0)continue;const w2=dt(i);let pn=st.notes.get(k);if(!pn){pn={m:nts[k].m+r.shift,s0:nts[k].s0,t:0,v:0,va:0,ok:0,sum:0,sq:0,bin:new Map()};st.notes.set(k,pn)}
+  if(!st.counted[i])continue;st.tgt+=w2;pn.t+=w2;
   if(dev[i]==null)continue;const nb=[];for(let j=Math.max(0,i-8);j<=Math.min(n-1,i+8);j++){if(idx[j]===k&&st.counted[j]&&dev[j]!=null&&Math.abs(rows[j][0]-rows[i][0])<=0.1+1e-9)nb.push(dev[j])}
   const d=med(nb);st.sm[i]=d;st.voiced+=w;pn.v+=w;st.sum+=d*w;st.sq+=d*d*w;pn.sum+=d*w;pn.sq+=d*d*w;if(Math.abs(d)<=25){st.ok+=w;pn.ok+=w}if(Math.abs(d)<=10)st.ok10+=w;ab.push([Math.abs(d),w])}
  ab.sort((a,b)=>a[0]-b[0]);let tot=0;ab.forEach(a=>tot+=a[1]);let c=0;for(const a of ab){c+=a[1];if(c>=0.8*tot){st.p80=a[0];break}}
@@ -1548,15 +1581,15 @@ function finalizeRec(){const r=S.rec;S.rec=null;const box=$('result');
  if(st.tgt<0.5){box.innerHTML='<div class="note">沒有足夠的目標音時間可以評分（太短，或這段沒有目標音）。 Not enough target time to score.</div>';return}
  const pct=x=>Math.round(100*x),acc=st.ok/st.tgt,accV=st.voiced?st.ok/st.voiced:null,strict=st.ok10/st.tgt,vc=st.voiced/st.tgt,mean=st.voiced?st.sum/st.voiced:0,sd=st.voiced?Math.sqrt(Math.max(0,st.sq/st.voiced-mean*mean)):0,sg=v=>(Math.round(v)>0?'+':'')+Math.round(v);
  const sug=suggestLat(r,st),notes=[...st.notes.values()].filter(p=>p.t>=0.4).map(p=>Object.assign({acc:p.ok/p.t},p)).sort((a,b)=>a.acc-b.acc||a.s0-b.s0),weak=notes.slice(0,3).filter(p=>p.acc<0.8);
- const rns=relNotes(r,st),rok=rns.filter(n=>n.ok).length,rbad=rns.filter(n=>n.rd!=null&&!n.ok).length,rmiss=rns.length-rok-rbad,rtot=rns.length,racc=rtot?rok/rtot:null,rs={ok:rok,bad:rbad,miss:rmiss,tot:rtot,acc:racc};
- box.innerHTML='<div class="res"><div class="big">唱準率 Accuracy　'+(racc==null?'—':pct(racc)+'%')+'</div>'+(rtot?'<div class="note" style="font-size:17px;font-weight:700;color:var(--tx)">對 '+rok+' 音 · 錯 '+rbad+' 音 · 沒唱 '+rmiss+' 音 · 共 '+rtot+' 音　Right '+rok+' · Wrong '+rbad+' · Not sung '+rmiss+' · Total '+rtot+'</div><div class="note">主分數＝綠點數／全部目標音，與上方色條圖同一基準：每個目標音取唱到部分的中位偏差，相對第一個唱到的音，±0.5 半音（50 ¢）內算對，八度不拘；沒唱到的音算沒唱。 Main score = green dots / all target notes, same basis as the chart above: each note is judged by the median deviation of its sung part relative to your first sung note, within ±0.5 semitone (50 ¢), any octave; notes not sung count as not sung.</div>':'')+'<div class="note">以下為絕對音準數字（僅參考） Absolute-pitch figures below are secondary.</div><div class="note">在目標音的時間裡，音準偏差在 ±25 ¢ 以內的比例。每個音開頭的一小段不計（音長的 30%，最少 0.12 秒、最多 0.3 秒，給滑入和咬字），偏差先在同一個音裡取前後 0.1 秒（共 0.2 秒）的中位數，換氣和子音造成的短暫誤判不會被算成唱錯。 Share of target time within ±25 ¢. The start of each note is skipped (30% of its length, 0.12–0.3 s, for scoops and consonants) and each deviation is replaced by the median of ±0.1 s (0.2 s in total) within the same note, so short glitches from breaths and consonants are not counted as errors.</div>'
+ const rns=relNotes(r,st).filter(n=>!n.skip),rok=rns.filter(n=>n.ok).length,rbad=rns.filter(n=>n.rd!=null&&!n.ok).length,rmiss=rns.length-rok-rbad,rtot=rns.length,racc=rtot?rok/rtot:null,rs={ok:rok,bad:rbad,miss:rmiss,tot:rtot,acc:racc};
+ box.innerHTML='<div class="res"><div class="big">唱準率 Accuracy　'+(racc==null?'—':pct(racc)+'%')+'</div>'+(rtot?'<div class="note" style="font-size:17px;font-weight:700;color:var(--tx)">對 '+rok+' 音 · 錯 '+rbad+' 音 · 沒唱 '+rmiss+' 音 · 共 '+rtot+' 音　Right '+rok+' · Wrong '+rbad+' · Not sung '+rmiss+' · Total '+rtot+'</div><div class="note">主分數＝綠點數／全部目標音，與上方色條圖同一基準：每個目標音取最常唱到的音高（50 ¢ 分組眾數，滑音和過渡段的音不會拖走判定），相對第一個唱到的音，±0.5 半音（50 ¢）內算對，八度不拘；沒唱到的音算沒唱。太短的音（不到 0.2 秒，例如短滑音、裝飾音）只顯示、不計分（虛線框）。圖上淡黃線是你實際唱的音高軌跡。 Main score = green dots / all target notes, same basis as the chart above: each note is judged by its most-sung pitch (50 ¢ bin mode, so slides and transitions do not drag the judgment), relative to your first sung note, within ±0.5 semitone (50 ¢), any octave; notes not sung count as not sung. Notes shorter than 0.2 s (short slides, ornaments) are shown dashed and not scored. The faint yellow line is your actual sung pitch.</div>':'')+'<div class="note">以下為絕對音準數字（僅參考） Absolute-pitch figures below are secondary.</div><div class="note">在目標音的時間裡，音準偏差在 ±25 ¢ 以內的比例。每個音開頭的一小段不計（音長的 30%，最少 0.12 秒、最多 0.3 秒，給滑入和咬字），偏差先在同一個音裡取前後 0.1 秒（共 0.2 秒）的中位數，換氣和子音造成的短暫誤判不會被算成唱錯。 Share of target time within ±25 ¢. The start of each note is skipped (30% of its length, 0.12–0.3 s, for scoops and consonants) and each deviation is replaced by the median of ±0.1 s (0.2 s in total) within the same note, so short glitches from breaths and consonants are not counted as errors.</div>'
  +'<table><tr><td>絕對唱準（±25 ¢，時間比例） Absolute ±25 ¢</td><td>'+pct(acc)+'%</td></tr><tr><td>嚴格（±10 ¢ 內） Strict</td><td>'+pct(strict)+'%</td></tr><tr><td>有唱到 Voiced</td><td>'+pct(vc)+'%</td></tr><tr><td>有唱出聲的部分唱準 Accuracy when voiced</td><td>'+(accV==null?'—':pct(accV)+'%')+'</td></tr><tr><td>平均偏差 Mean deviation</td><td>'+sg(mean)+' ¢</td></tr><tr><td>穩定度（80% 的時間在內） Steadiness (80% of the time within)</td><td>'+(st.p80==null?'—':'±'+Math.round(st.p80)+' ¢')+'</td></tr><tr><td>評分的目標音時間 Target time</td><td>'+st.tgt.toFixed(1)+' s</td></tr></table>'
  +(weak.length?'<div class="note">最需要加強的音 Weakest notes：'+weak.map(p=>nn(p.m)+'（'+fmt1(p.s0)+'）'+pct(p.acc)+'%').join('、')+'</div>':'')+'<button id="dlrec" type="button">⬇ 下載記錄 Download record (CSV)</button>'
  +(sug?'<div class="note" style="color:var(--gold);font-weight:600;margin-top:10px">延遲建議 Latency hint：你的聲音比目前的設定（'+sug.lat0+' ms）'+(sug.best>sug.lat0?'再晚':'再早')+'約 '+Math.abs(sug.best-sug.lat0)+' ms。把延遲補償設為 '+sug.best+' ms，畫面上你的線會和目標貼合'+(sug.a1-sug.a0>=0.01?'，唱準率約可從 '+pct(sug.a0)+'% 提高到 '+pct(sug.a1)+'%':'')+'。 Your voice is about '+Math.abs(sug.best-sug.lat0)+' ms '+(sug.best>sug.lat0?'later':'earlier')+' than the current setting ('+sug.lat0+' ms); setting '+sug.best+' ms lines your trace up with the target'+(sug.a1-sug.a0>=0.01?' and raises the accuracy from about '+pct(sug.a0)+'% to '+pct(sug.a1)+'%':'')+'.<br><button id="applylat" type="button">套用 '+sug.best+' ms Apply</button></div>':'')+'</div>';
  S.lastRec={r,st,acc,accV,strict,vc,mean,sd,rs};setTimeout(()=>{try{box.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){}},50);if(S.fbB){const cv=document.createElement('canvas');cv.id='fbchart';cv.style.cssText='width:100%;max-width:720px;display:block;margin:8px auto 4px;background:#1a2a32;border-radius:10px';box.insertBefore(cv,box.firstChild);const nt=document.createElement('div');nt.id='fbnote';nt.className='note';nt.style.cssText='color:#E2685A;font-weight:600;text-align:center';box.insertBefore(nt,cv.nextSibling);try{drawFbChart(r,st)}catch(e){window.__fberr=String(e.stack||e)}}const enl=document.createElement('div');enl.style.cssText='font-size:18px;font-weight:700;color:#4ADE80;text-align:center;margin-bottom:6px';enl.textContent=S.ended?'✓ 已結束 Finished':'■ 已停止 Stopped（還沒播完 not finished）';box.insertBefore(enl,box.firstChild);$('dlrec').onclick=downloadRec;const ab=$('applylat');if(ab)ab.onclick=()=>{S.latMs=sug.best;latUI();ab.textContent='已套用 Applied ✓ '+sug.best+' ms'}}
 function relNotes(r,st){const nts=r.me;if(!nts||!nts.length)return [];
- const ns=[...st.notes.entries()].map(([k,p])=>({k:k,s0:p.s0,s1:nts[k].s1,m:p.m,v:p.v,va:p.va||0,dev:p.v>0?p.sum/p.v:null})).sort((a,b)=>a.s0-b.s0);
- ns.forEach(n=>{n.need=Math.min(0.15,0.4*(n.s1-n.s0));n.sung=n.dev!=null&&n.va>=n.need});
+ const ns=[...st.notes.entries()].map(([k,p])=>{let dev=null;if(p.bin&&p.bin.size){let bw=0,bb=0;p.bin.forEach((w,b)=>{if(w>bw){bw=w;bb=b}});let bs=0,bsw=0;[-1,0,1].forEach(o=>{const w=p.bin.get(bb+o)||0;bs+=(bb+o)*50*w;bsw+=w});if(bsw>0)dev=bs/bsw}return{k:k,s0:p.s0,s1:nts[k].s1,m:p.m,v:p.v,va:p.va||0,dev:dev}}).sort((a,b)=>a.s0-b.s0);
+ ns.forEach(n=>{n.skip=(n.s1-n.s0)<0.20;n.need=Math.min(0.10,0.3*(n.s1-n.s0));n.sung=!n.skip&&n.dev!=null&&n.va>=n.need});
  const sung=ns.filter(n=>n.sung);
  if(sung.length){const ref=sung[0].dev,fold=d=>((d+600)%1200+1200)%1200-600;
   ns.forEach(n=>{if(!n.sung)return;n.rd=fold(n.dev-ref);n.ok=Math.abs(n.rd)<=50});ns.ref=ref}
@@ -1564,7 +1597,7 @@ function relNotes(r,st){const nts=r.me;if(!nts||!nts.length)return [];
 function drawFbChart(r,st){
  const cv=$('fbchart');if(!cv)return;const nts=r.me;if(!nts||!nts.length){cv.remove();return}
  const ns=relNotes(r,st);
- const sung=ns.filter(n=>n.v>=0.15&&n.dev!=null);
+ const sung=ns.filter(n=>n.sung);
  if(!sung.length){cv.remove();return}
  const ref=ns.ref;
  const N=ns.length,W=cv.width=Math.min(700,(cv.parentElement.clientWidth||720)-8),H=cv.height=180,ctx=cv.getContext('2d');
@@ -1573,14 +1606,22 @@ function drawFbChart(r,st){
  const y=v=>H-14-(v-lo)/(hi-lo)*(H-28),x=i=>26+(i+0.5)*(W-40)/N,bw=Math.min(30,(W-40)/N*0.8);
  ctx.strokeStyle='#38505c';ctx.lineWidth=1;for(let m=Math.ceil(lo);m<=hi;m++){ctx.beginPath();ctx.moveTo(26,y(m));ctx.lineTo(W-4,y(m));ctx.stroke();if(hi-lo<=16){ctx.fillStyle='#6f8a94';ctx.font='10px sans-serif';ctx.fillText(nn(m),4,y(m)+3)}}
  ctx.fillStyle='#8FA3A0';ctx.font='11px sans-serif';ctx.fillText('\u76ee\u6a19 Target',2,12);
- ns.forEach((n,i)=>{ctx.fillStyle='#2FBFAA';ctx.fillRect(x(i)-bw/2,y(n.m)-3,bw,6)});
+ ns.forEach((n,i)=>{if(n.skip){ctx.strokeStyle='rgba(47,191,170,.45)';ctx.setLineDash([4,3]);ctx.lineWidth=1.5;ctx.strokeRect(x(i)-bw/2,y(n.m)-4,bw,8);ctx.setLineDash([])}else{ctx.fillStyle='#2FBFAA';ctx.fillRect(x(i)-bw/2,y(n.m)-3,bw,6)}});
+ if(r.rows&&r.rows.length&&ns.ref!=null){const fold=d=>((d+600)%1200+1200)%1200-600;
+  const xOf=sc=>{if(sc<=ns[0].s0)return x(0)-bw/2;for(let i=0;i<ns.length;i++){if(sc<=ns[i].s1)return x(i)-bw/2+(sc-ns[i].s0)/Math.max(1e-6,ns[i].s1-ns[i].s0)*bw;if(i+1<ns.length&&sc<ns[i+1].s0)return x(i)+bw/2+(sc-ns[i].s1)/Math.max(1e-6,ns[i+1].s0-ns[i].s1)*(x(i+1)-x(i)-bw)}return x(ns.length-1)+bw/2};
+  ctx.strokeStyle='rgba(255,209,102,.5)';ctx.lineWidth=1;ctx.beginPath();let pen=false;
+  for(const a of r.rows){if(typeof a[4]!=='number'){pen=false;continue}const sc=a[1];if(sc<ns[0].s0-0.3||sc>ns[ns.length-1].s1+0.3){pen=false;continue}
+   let bi=0,bd=1e9;for(let j=0;j<ns.length;j++){const cc=(ns[j].s0+ns[j].s1)/2,d2=Math.abs(sc-cc);if(d2<bd){bd=d2;bi=j}}
+   const mm=69+12*Math.log2(a[4]/440)-ns.ref/100,rd=fold(mm-ns[bi].m),px=xOf(sc),py=y(ns[bi].m+rd/100);
+   if(!pen){ctx.moveTo(px,py);pen=true}else ctx.lineTo(px,py)}
+  ctx.stroke()}
  ns.forEach((n,i)=>{if(!n.sung)return;ctx.fillStyle=n.ok?'#33D17A':'#E2685A';ctx.beginPath();ctx.arc(x(i),y(n.m+n.rd/100),Math.min(7,Math.max(3,bw/2)),0,7);ctx.fill()});
  const fbn=$('fbnote');if(fbn){const semi=Math.abs(ref)/100;fbn.textContent=Math.abs(ref)>=50?('提醒：你唱的調比播放的'+(ref>0?'高':'低')+' '+semi.toFixed(1)+' 個半音。相對音準是準的就算對，這只是提醒，不影響對錯。'):''}
- ctx.fillStyle='#8FA3A0';ctx.font='11px sans-serif';ctx.fillText('綠=對 紅=錯（相對第一個音, ±0.5 半音, 八度不拘）',26,H-3);
+ ctx.fillStyle='#8FA3A0';ctx.font='11px sans-serif';ctx.fillText('綠=對 紅=錯（相對第一個音, ±0.5 半音, 八度不拘）· 黃線=實唱 sung line · 虛線框=太短不計 too short',26,H-3);
 }
 function downloadRec(){const x=S.lastRec;if(!x)return;const r=x.r,st=x.st,q=v=>'"'+String(v).replace(/"/g,'""')+'"',L=[],p2=n=>String(n).padStart(2,'0'),d=r.when,day=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),stamp=day.replace(/-/g,'')+'-'+p2(d.getHours())+p2(d.getMinutes());
  L.push('項目 Item,值 Value');
- [['聲部 Part',r.part],['日期時間 Date',day+' '+p2(d.getHours())+':'+p2(d.getMinutes())],['速度 Speed (%)',r.pct],['移調 Transpose (¢)',Math.round(r.shift*100)],['唱準率（相對，綠點/全部目標音） Relative accuracy (%)',x.rs&&x.rs.acc!=null?(x.rs.acc*100).toFixed(1):''],['對 Right (notes)',x.rs?x.rs.ok:''],['錯 Wrong (notes)',x.rs?x.rs.bad:''],['沒唱 Not sung (notes)',x.rs?x.rs.miss:''],['共 Total (notes)',x.rs?x.rs.tot:''],['唱準率 Accuracy ±25 ¢ (%)',(x.acc*100).toFixed(1)],['有唱出聲的部分唱準 Accuracy when voiced ±25 ¢ (%)',x.accV==null?'':(x.accV*100).toFixed(1)],['嚴格 Strict ±10 ¢ (%)',(x.strict*100).toFixed(1)],['有唱到 Voiced (%)',(x.vc*100).toFixed(1)],['平均偏差 Mean deviation (¢)',x.mean.toFixed(1)],['穩定度 80% 的時間在 ±X ¢ 內 Steadiness P80 (¢)',st.p80==null?'':st.p80.toFixed(1)],['起伏 Spread σ (¢)',x.sd.toFixed(1)],['目標音時間 Target time (s)',st.tgt.toFixed(2)],['偵測音量門檻 Detection gate (RMS)',0.004],['延遲補償 Latency compensation (ms)',r.lat0],['計分規則 Scoring','音頭不計=音長30%(0.12–0.3 s)；偏差取±0.1 s中位數 Onset skipped = 30% of note (0.12–0.3 s); deviation = median of ±0.1 s']].forEach(([a,b])=>L.push(q(a)+','+q(b)));
+ [['聲部 Part',r.part],['日期時間 Date',day+' '+p2(d.getHours())+':'+p2(d.getMinutes())],['速度 Speed (%)',r.pct],['移調 Transpose (¢)',Math.round(r.shift*100)],['唱準率（相對，綠點/全部目標音） Relative accuracy (%)',x.rs&&x.rs.acc!=null?(x.rs.acc*100).toFixed(1):''],['對 Right (notes)',x.rs?x.rs.ok:''],['錯 Wrong (notes)',x.rs?x.rs.bad:''],['沒唱 Not sung (notes)',x.rs?x.rs.miss:''],['共 Total (notes)',x.rs?x.rs.tot:''],['唱準率 Accuracy ±25 ¢ (%)',(x.acc*100).toFixed(1)],['有唱出聲的部分唱準 Accuracy when voiced ±25 ¢ (%)',x.accV==null?'':(x.accV*100).toFixed(1)],['嚴格 Strict ±10 ¢ (%)',(x.strict*100).toFixed(1)],['有唱到 Voiced (%)',(x.vc*100).toFixed(1)],['平均偏差 Mean deviation (¢)',x.mean.toFixed(1)],['穩定度 80% 的時間在 ±X ¢ 內 Steadiness P80 (¢)',st.p80==null?'':st.p80.toFixed(1)],['起伏 Spread σ (¢)',x.sd.toFixed(1)],['目標音時間 Target time (s)',st.tgt.toFixed(2)],['偵測音量門檻 Detection gate','適應性 adaptive: max(0.0003, 3×底噪 noise floor)'],['延遲補償 Latency compensation (ms)',r.lat0],['計分規則 Scoring','音頭不計=音長30%(0.12–0.3 s)；偏差取±0.1 s中位數 Onset skipped = 30% of note (0.12–0.3 s); deviation = median of ±0.1 s'],['相對判定 Relative dots','每音取 50 ¢ 分組眾數音高（含音前後 0.15 s 過渡），相對第一個唱到的音 ±50 ¢，八度不拘；滑音適用 Most-sung 50-cent bin per note (transitions within 0.15 s included), relative to first sung note, ±50 ¢, octave-free; slide-tolerant']].forEach(([a,b])=>L.push(q(a)+','+q(b)));
  L.push('','各音 Per note','音名 Note,位置 Position (score s),目標音時間 Target time (s),有唱到 Voiced (s),唱準率 Accuracy (%),有唱出聲的部分唱準 Accuracy when voiced (%),平均偏差 Mean (¢)');
  [...st.notes.values()].sort((a,b)=>a.s0-b.s0).forEach(p=>L.push([q(nn(p.m)),p.s0.toFixed(2),p.t.toFixed(2),p.v.toFixed(2),p.t?(100*p.ok/p.t).toFixed(1):'',p.v?(100*p.ok/p.v).toFixed(1):'',p.v?(p.sum/p.v).toFixed(1):''].join(',')));
  L.push('','取樣 Samples','時間 Time (s),曲中位置（已扣延遲）Score position, latency-corrected (s),目標音 Target note,目標頻率 Target (Hz),你的頻率 Sung (Hz),偏差 Deviation (¢),平滑後偏差 Smoothed deviation (¢),計入評分 Counted (1/0),輸入音量 Input level (RMS),畫面位置 Display position (s)');
@@ -1632,13 +1673,17 @@ hold($('bD'),()=>{if(S.B!=null&&(S.A==null||S.B-S.A>0.3)){S.B=cl(S.B-0.1);change
 $('mic').onclick=async()=>{
  if(S.micOn){S.ms.getTracks().forEach(t=>t.stop());S.micOn=false;S.f0=-1;$('mic').classList.remove('on');return}
  try{const c=ac();S.ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-  S.an=c.createAnalyser();S.an.fftSize=4096;S.an.smoothingTimeConstant=0.6;c.createMediaStreamSource(S.ms).connect(S.an);S.micOn=true;$('mic').classList.add('on')}
+  S.nf=null;S.an=c.createAnalyser();S.an.fftSize=4096;S.an.smoothingTimeConstant=0.6;c.createMediaStreamSource(S.ms).connect(S.an);S.micOn=true;$('mic').classList.add('on')}
  catch(e){alert('無法開啟麥克風：需要 https 網址，並允許麥克風權限。 Mic unavailable: needs https and microphone permission.')}};
 function yin(buf,sr){const N=1024,mx=Math.floor(sr/80),mn=Math.floor(sr/1000),o=Math.max(0,buf.length-(N+mx+2));
- let rms=0;for(let i=buf.length-N;i<buf.length;i++)rms+=buf[i]*buf[i];S.lvl=Math.sqrt(rms/N);if(S.lvl<0.004)return -1;
+ let rms=0;for(let i=buf.length-N;i<buf.length;i++)rms+=buf[i]*buf[i];rms=Math.sqrt(rms/N);S.lvl=rms;
+ if(S.nf==null)S.nf=rms;
+ const gate=Math.max(0.0003,3*S.nf);
+ if(rms<gate){S.nf=Math.min(S.nf*1.002+1e-7,rms||1e-7);return -1}
+ const clMax=rms<0.003?0.10:rms<0.01?0.13:0.15;
  const d=new Float32Array(mx+2);let sum=0,tau=-1,prev=1;
  for(let t=1;t<=mx+1;t++){let s=0;for(let i=0;i<N;i++){const x=buf[o+i]-buf[o+i+t];s+=x*x}d[t]=s;sum+=s;const cm=s*t/sum;
-  if(tau<0){if(t>=mn&&cm<0.15){tau=t;prev=cm}}else if(cm<prev){tau=t;prev=cm}else break}
+  if(tau<0){if(t>=mn&&cm<clMax){tau=t;prev=cm}}else if(cm<prev){tau=t;prev=cm}else break}
  if(tau<2)return -1;const x0=d[tau-1],x1=d[tau],x2=d[tau+1],den=2*(x0-2*x1+x2);return sr/(tau+(den?(x0-x2)/den:0))}
 
 const R=$('roll').getContext('2d'),Pc=$('spec').getContext('2d');let fc=0,lastF0=-1;
@@ -1659,7 +1704,7 @@ function frame(){requestAnimationFrame(frame);const c=S.ctx;let pos=+$('pos').va
    R2.rows.push([+(at-R2.t0).toFixed(3),+posC.toFixed(3),cur?nn(tm):'',cur?+tf.toFixed(2):'',S.f0>0?+S.f0.toFixed(2):'',dev!=null?+dev.toFixed(1):'',cnt?1:0,+(S.lvl||0).toFixed(4),+pos.toFixed(3),cur?me.notes.indexOf(cur):-1]);
   }
   if(S.f0>0&&S.playing)S.trace.push({s:posC,m:69+12*Math.log2(S.f0/440),d:dev});if(S.trace.length>600)S.trace.shift()}
- {const db=20*Math.log10(Math.max(1e-5,S.micOn?(S.lvl||0):0));$('lvl').style.width=Math.max(0,Math.min(100,(db+60)/60*100))+'%';$('lvl').style.background=(S.lvl||0)>=0.004?'#4ADE80':'#8a8a8f'}
+ {const db=20*Math.log10(Math.max(1e-5,S.micOn?(S.lvl||0):0));$('lvl').style.width=Math.max(0,Math.min(100,(db+60)/60*100))+'%';$('lvl').style.background=(S.lvl||0)>=Math.max(0.0003,3*(S.nf||0))?'#4ADE80':'#8a8a8f'}
  const col=d=>d==null?'#8a8a8f':Math.abs(d)<=10?'#4ADE80':Math.abs(d)<=25?'#FFD166':'#FF5C5C';
  if(S.playing){$('dev').textContent='';$('tg').textContent=''}
  else{$('dev').textContent=S.micOn&&S.f0>0?nn(69+12*Math.log2(S.f0/440))+'  '+S.f0.toFixed(1)+' Hz':'—';$('dev').style.color='';$('tg').textContent='目標 Target：—'}
