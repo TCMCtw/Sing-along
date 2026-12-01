@@ -1333,7 +1333,7 @@ if (typeof exports === 'object' && typeof module === 'object') {
 
 (()=>{
 const $=id=>document.getElementById(id);
-const S={tracks:[],nid:1,me:null,bpm0:0,ctx:null,an:null,ms:null,playing:false,tStart:0,X:0,sp:1,shift:0,oscs:[],live:{},trace:[],total:0,micOn:false,f0:-1,fb:'A'};
+const S={tracks:[],nid:1,me:null,bpm0:0,ctx:null,an:null,ms:null,playing:false,tStart:0,X:0,sp:1,shift:0,oscs:[],live:{},trace:[],total:0,micOn:false,f0:-1,fb:'A',ended:false};
 window.__S=S;
 const NM=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],nn=m=>{m=Math.round(m);return NM[((m%12)+12)%12]+(Math.floor(m/12)-1)},hz=m=>440*Math.pow(2,(m-69)/12);
 const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+' 分 '+String(s%60).padStart(2,'0')+' 秒'};
@@ -1392,7 +1392,7 @@ const eff=t=>t.mute?0:(t.id===S.me&&!$('demo').checked?0:t.vol);
 function applyLive(t){const o=S.live[t.id];if(!o)return;const n=S.ctx.currentTime;o.g.gain.setTargetAtTime(eff(t),n,0.02);o.pn.pan.setTargetAtTime(t.pan,n,0.02)}
 const applyAll=()=>S.tracks.forEach(applyLive);$('demo').onchange=applyAll;
 const recalc=()=>{S.total=0;S.tracks.forEach(t=>{t.notes.forEach(n=>{if(n.s1>S.total)S.total=n.s1});if(t.buf&&t.buf.duration>S.total)S.total=t.buf.duration})};
-function resetAll(){S.rec=null;$('result').innerHTML='';S.A=S.B=null;S.loop=false;SM=0;CT=0;$('b1').value=100;$('pos').value=0;S.bpm0=0;S.total=0;S.me=null;S.trace=[];$('fnote').textContent='';$('demo').checked=true;info()}
+function resetAll(){S.rec=null;$('result').innerHTML='';S.A=S.B=null;S.loop=false;SM=0;CT=0;$('b1').value=100;$('pos').value=0;S.bpm0=0;S.total=0;S.me=null;S.trace=[];S.ended=false;$('fnote').textContent='';$('demo').checked=true;info()}
 function render(){const L=$('list');L.innerHTML='';
  if(!S.tracks.length){L.textContent='尚未匯入 No file yet';L.className='note';$('play').disabled=true;return}
  L.className='';$('play').disabled=false;
@@ -1549,7 +1549,7 @@ function finalizeRec(){const r=S.rec;S.rec=null;const box=$('result');
  +'<table><tr><td>嚴格（±10 ¢ 內） Strict</td><td>'+pct(strict)+'%</td></tr><tr><td>有唱到 Voiced</td><td>'+pct(vc)+'%</td></tr><tr><td>有唱出聲的部分唱準 Accuracy when voiced</td><td>'+(accV==null?'—':pct(accV)+'%')+'</td></tr><tr><td>平均偏差 Mean deviation</td><td>'+sg(mean)+' ¢</td></tr><tr><td>穩定度（80% 的時間在內） Steadiness (80% of the time within)</td><td>'+(st.p80==null?'—':'±'+Math.round(st.p80)+' ¢')+'</td></tr><tr><td>評分的目標音時間 Target time</td><td>'+st.tgt.toFixed(1)+' s</td></tr></table>'
  +(weak.length?'<div class="note">最需要加強的音 Weakest notes：'+weak.map(p=>nn(p.m)+'（'+fmt1(p.s0)+'）'+pct(p.acc)+'%').join('、')+'</div>':'')+'<button id="dlrec" type="button">⬇ 下載記錄 Download record (CSV)</button>'
  +(sug?'<div class="note" style="color:var(--gold);font-weight:600;margin-top:10px">延遲建議 Latency hint：你的聲音比目前的設定（'+sug.lat0+' ms）'+(sug.best>sug.lat0?'再晚':'再早')+'約 '+Math.abs(sug.best-sug.lat0)+' ms。把延遲補償設為 '+sug.best+' ms，畫面上你的線會和目標貼合'+(sug.a1-sug.a0>=0.01?'，唱準率約可從 '+pct(sug.a0)+'% 提高到 '+pct(sug.a1)+'%':'')+'。 Your voice is about '+Math.abs(sug.best-sug.lat0)+' ms '+(sug.best>sug.lat0?'later':'earlier')+' than the current setting ('+sug.lat0+' ms); setting '+sug.best+' ms lines your trace up with the target'+(sug.a1-sug.a0>=0.01?' and raises the accuracy from about '+pct(sug.a0)+'% to '+pct(sug.a1)+'%':'')+'.<br><button id="applylat" type="button">套用 '+sug.best+' ms Apply</button></div>':'')+'</div>';
- S.lastRec={r,st,acc,accV,strict,vc,mean,sd};if(S.fb==='B'){const cv=document.createElement('canvas');cv.id='fbchart';cv.style.cssText='width:100%;max-width:720px;display:block;margin:8px auto 4px;background:#1a2a32;border-radius:10px';box.insertBefore(cv,box.firstChild);const nt=document.createElement('div');nt.id='fbnote';nt.className='note';nt.style.cssText='color:#E2685A;font-weight:600;text-align:center';box.insertBefore(nt,cv.nextSibling);try{drawFbChart(r,st)}catch(e){window.__fberr=String(e.stack||e)}}$('dlrec').onclick=downloadRec;const ab=$('applylat');if(ab)ab.onclick=()=>{S.latMs=sug.best;latUI();ab.textContent='已套用 Applied ✓ '+sug.best+' ms'}}
+ S.lastRec={r,st,acc,accV,strict,vc,mean,sd};setTimeout(()=>{try{box.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){}},50);if(S.fb==='B'){const cv=document.createElement('canvas');cv.id='fbchart';cv.style.cssText='width:100%;max-width:720px;display:block;margin:8px auto 4px;background:#1a2a32;border-radius:10px';box.insertBefore(cv,box.firstChild);const nt=document.createElement('div');nt.id='fbnote';nt.className='note';nt.style.cssText='color:#E2685A;font-weight:600;text-align:center';box.insertBefore(nt,cv.nextSibling);try{drawFbChart(r,st)}catch(e){window.__fberr=String(e.stack||e)}}$('dlrec').onclick=downloadRec;const ab=$('applylat');if(ab)ab.onclick=()=>{S.latMs=sug.best;latUI();ab.textContent='已套用 Applied ✓ '+sug.best+' ms'}}
 function drawFbChart(r,st){
  const cv=$('fbchart');if(!cv)return;const nts=r.me;if(!nts||!nts.length){cv.remove();return}
  const ns=[...st.notes.entries()].map(([k,p])=>({k:k,s0:p.s0,s1:nts[k].s1,m:p.m,v:p.v,dev:p.v>0?p.sum/p.v:null})).sort((a,b)=>a.s0-b.s0);
@@ -1600,7 +1600,7 @@ $('play').onclick=async()=>{if(S.playing){stop();finalizeRec();return}if(S.start
  S.starting=true;$('play').disabled=true;const pt=$('play').textContent;if(!audioReady())$('play').textContent='⏳ 處理音檔中…';try{for(let k=0;k<3&&!audioReady();k++)await ensureAudio()}finally{S.starting=false;$('play').disabled=false;$('play').textContent=pt}
  if(S.playing)return;
  if(!S.rec)$('result').innerHTML='';
- const c=ac();S.sp=P().tempo;S.shift=SM+CT/100;S.trace=[];S.lastPos=0;S.tracks.forEach(t=>t.notes.forEach(n=>{delete n.stat}));S.lastDone=null;S.curNote=null;S.X=startX();$('pos').value=S.X;const cbn=Math.max(1,Math.min(12,Math.round(+$('cibeats').value)||4)),ciN=($('ci').checked&&!window.__noCI)?cbn:0;window.__noCI=false;const civ=+$('cibpm').value,ciB=60/(civ>0?civ:90),t0=c.currentTime+0.3,tS=t0+ciN*ciB;S.tStart=tS;if(ciN)for(let i=0;i<ciN;i++){const ct=t0+i*ciB,co=c.createOscillator(),cg=c.createGain();co.type='sine';co.frequency.value=(i===0||(window.__ciComp&&i%3===0))?1760:1320;cg.gain.setValueAtTime(0.0001,ct);cg.gain.linearRampToValueAtTime(0.35,ct+0.004);cg.gain.exponentialRampToValueAtTime(0.0001,ct+0.08);co.connect(cg);cg.connect(c.destination);co.start(ct);co.stop(ct+0.1);co.onended=()=>{co._d=1};S.oscs.push(co)}
+ const c=ac();S.sp=P().tempo;S.shift=SM+CT/100;S.trace=[];S.lastPos=0;S.ended=false;S.tracks.forEach(t=>t.notes.forEach(n=>{delete n.stat}));S.lastDone=null;S.curNote=null;S.X=startX();$('pos').value=S.X;const cbn=Math.max(1,Math.min(12,Math.round(+$('cibeats').value)||4)),ciN=($('ci').checked&&!window.__noCI)?cbn:0;window.__noCI=false;const civ=+$('cibpm').value,ciB=60/(civ>0?civ:90),t0=c.currentTime+0.3,tS=t0+ciN*ciB;S.tStart=tS;if(ciN)for(let i=0;i<ciN;i++){const ct=t0+i*ciB,co=c.createOscillator(),cg=c.createGain();co.type='sine';co.frequency.value=(i===0||(window.__ciComp&&i%3===0))?1760:1320;cg.gain.setValueAtTime(0.0001,ct);cg.gain.linearRampToValueAtTime(0.35,ct+0.004);cg.gain.exponentialRampToValueAtTime(0.0001,ct+0.08);co.connect(cg);cg.connect(c.destination);co.start(ct);co.stop(ct+0.1);co.onended=()=>{co._d=1};S.oscs.push(co)}
  const m=c.createGain(),lim=c.createDynamicsCompressor();lim.threshold.value=-6;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.003;lim.release.value=0.15;
  m.gain.setValueAtTime(0,tS-0.1);m.gain.linearRampToValueAtTime(0.9/Math.max(1,Math.sqrt(S.tracks.length)),tS);m.connect(lim);lim.connect(c.destination);
  S.tracks.forEach(t=>{const g=c.createGain(),pn=c.createStereoPanner();g.gain.value=eff(t);pn.pan.value=t.pan;g.connect(pn);pn.connect(m);S.live[t.id]={g,pn}});
@@ -1633,7 +1633,7 @@ function yin(buf,sr){const N=1024,mx=Math.floor(sr/80),mn=Math.floor(sr/1000),o=
 
 const R=$('roll').getContext('2d'),Pc=$('spec').getContext('2d');let fc=0,lastF0=-1;
 function frame(){requestAnimationFrame(frame);const c=S.ctx;let pos=+$('pos').value;
- if(S.playing&&c){pos=playPos();if(pos>S.total+0.5){stop();$('pos').value=0;info();finalizeRec()}
+ if(S.playing&&c){pos=playPos();if(pos>S.total+0.5){stop();$('pos').value=0;info();S.ended=true;if(S.micOn){try{S.ms.getTracks().forEach(t=>t.stop())}catch(e){}S.micOn=false;S.f0=-1;$('mic').classList.remove('on')}finalizeRec()}
   else{if(pos<S.lastPos-0.5){S.trace=[];S.tracks.forEach(t=>t.notes.forEach(n=>{delete n.stat}));S.curNote=null}S.lastPos=pos;if(!S.drag){const v=S.loopMode?Math.min(Math.max(pos,0),S.total):Math.min(Math.max(pos,S.X),S.total);$('pos').value=v;$('posv').textContent=fmt(v)}}}
  if(window.scoreSync)window.scoreSync(pos);
  const me=S.tracks.find(t=>t.id===S.me),sh=S.playing?S.shift:SM+CT/100;
@@ -1671,6 +1671,9 @@ function frame(){requestAnimationFrame(frame);const c=S.ctx;let pos=+$('pos').va
     else if(n===1){R.fillStyle=col(run[0].d);R.beginPath();R.arc(X(run[0].s),Y(run[0].m),3,0,7);R.fill()}run=[]};
    vis.forEach(t=>{const l=run[run.length-1];if(l&&(t.s-l.s>0.15||Math.abs(t.m-l.m)>3))flushRun();run.push(t)});flushRun();
    const lt=S.trace[S.trace.length-1];if(S.playing&&lt&&lt.s>posC-0.25){R.fillStyle=col(lt.d);R.beginPath();R.arc(X(lt.s),Y(lt.m),4,0,7);R.fill()}}
+  if(S.playing){R.fillStyle='rgba(255,255,255,.25)';R.fillRect(0,0,W,3);R.fillStyle='#F5922F';R.fillRect(0,0,Math.min(1,Math.max(0,pos/S.total))*W,3);
+   R.font='bold 13px sans-serif';R.fillStyle='rgba(255,255,255,.92)';const rem=S.loopMode?'':('剩餘 '+fmt1(Math.max(0,S.total-pos))+' / '+fmt1(S.total));R.fillText(S.loopMode?'🔁 反覆中 Loop':rem,W-Math.max(150,rem.length*8)-6,16)}
+  if(S.ended&&!S.playing){R.fillStyle='rgba(0,0,0,.6)';R.fillRect(0,H/2-36,W,72);R.fillStyle='#4ADE80';R.font='bold 28px sans-serif';R.textAlign='center';R.fillText('✓ 已結束 Finished',W/2,H/2+10);R.textAlign='left'}
   R.fillStyle='rgba(255,255,255,.85)';R.fillRect(X(pos)-1,0,2,H)}
  Pc.clearRect(0,0,W,90);
  if(fd){const bh=c.sampleRate/S.an.fftSize;Pc.strokeStyle='#F5922F';Pc.lineWidth=1.5;Pc.beginPath();
