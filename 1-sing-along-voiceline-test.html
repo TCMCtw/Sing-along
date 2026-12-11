@@ -38,7 +38,7 @@ details.blk summary{font-size:15px;font-weight:600;cursor:pointer}
 window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener('unhandledrejection',function(ev){show((ev.reason&&ev.reason.message)||ev.reason)})})();</script>
 <main>
 <h1>MIDI 跟唱音準練習 <span style="font-weight:400">/ Sing-Along Pitch Trainer</span></h1>
-<p class="sub">v1.9a-vl7 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
+<p class="sub">v1.9a-vl8 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
 <section><label class="drop" id="drop" for="fi">點擊選取 MIDI 檔（.mid / .midi，可多選）<br><small>一個檔含全部聲部，或每個聲部一個檔，都可以。Tap to choose MIDI files: one file with all parts, or one file per part.</small><input type="file" id="fi" multiple><span class="pill">選擇 MIDI 檔 Choose MIDI</span></label><label class="drop" id="drop2" for="fi2" style="margin-top:8px">匯入單聲部音檔（mp3 / wav / m4a…）<br><small>只適合「單一聲部、沒有伴奏」的錄音，會自動偵測音高當作目標音；多聲部混音的偵測不可靠。 Single-part recordings only (no accompaniment): pitch is detected automatically as the target. Unreliable for polyphonic mixes.</small><input type="file" id="fi2" multiple accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba,.wma,audio/*"><span class="pill">選擇音檔 Choose audio</span></label>
 <label class="drop" id="drop3" for="fi3" style="margin-top:8px">匯入樂譜（.musicxml / .mxl，選填）<br><small>純粹用來「看譜跟唱」，會跟目前播放位置同步捲動；不影響播放或音準偵測，可以不匯入。 Optional sheet music for following along — scrolls in sync with playback. Doesn't affect playback or pitch detection; you can skip this.</small><input type="file" id="fi3" accept=".musicxml,.mxl,.xml"><span class="pill">選擇樂譜檔 Choose score</span></label>
 <div class="row"><button id="fsb1" type="button" hidden>📁 MIDI：記住資料夾 Remember folder</button><button id="fsb2" type="button" hidden>📁 音檔：記住資料夾 Remember folder</button></div>
@@ -1557,19 +1557,39 @@ function suggestLat(r,st){if(!r.me||!r.me.length||st.tgt<8)return null;const row
  const mx=Math.max(...sc),plateau=Ls.filter((L,i)=>sc[i]>=mx-0.01*st.tgt),best=plateau[plateau.length>>1],s0=score(r.lat0,false);
  if(Math.abs(best-r.lat0)<40||(mx-s0)/st.tgt<0.05)return null;
  const a0=st.ok/st.tgt;return{lat0:r.lat0,best,a0,a1:Math.min(1,a0+(score(best,true)-score(r.lat0,true))/st.tgt)}}
+function vlFilterRuns(runs,notes,shift){
+ // Presentation only. The microphone samples used for scoring and CSV are unchanged.
+ const median=v=>{const a=v.map(p=>p.m).sort((x,y)=>x-y);return a[a.length>>1]};
+ const seg=runs.map(v=>({v,first:v[0],last:v[v.length-1],m:median(v)}));
+ const anchors=seg.filter(q=>q.last.t-q.first.t>=0.27);
+ let j=0;
+ return seg.filter(q=>{
+  if(q.last.t-q.first.t>0.23)return true;
+  while(j<anchors.length&&anchors[j].last.t<q.first.t)j++;
+  const before=j?anchors[j-1]:null,after=anchors[j]||null;
+  const l=before&&q.first.t-before.last.t<=0.55&&q.first.p>=before.last.p?before:null;
+  const r=after&&after.first.t-q.last.t<=0.55&&after.first.p>=q.last.p?after:null;
+  const far=a=>Math.abs(q.m-a.m)>=11;
+  const isolated=l&&r?far(l)&&far(r)&&Math.abs(l.m-r.m)<=4:!!((l||r)&&far(l||r));
+  if(!isolated)return true;
+  // Preserve a real short register jump when it agrees with a target at that time.
+  const p=(q.first.p+q.last.p)/2;
+  return notes.some(n=>n.s0<=p&&p<n.s1&&Math.abs(n.m+shift-q.m)<=2);
+ }).map(q=>q.v);
+}
 function vlChart(box,r,st){
  const rows=r.rows,nts=r.me||[],total=S.total;if(!rows.length||!(total>0))return;
  const part=document.createElement('div');part.className='res';part.style.marginTop='10px';
- part.innerHTML='<b>聲線圖 Voice line</b><div id="vlstatus" class="note"></div><div id="vlscroll" tabindex="0" role="region" aria-label="聲線圖時間軸，可左右捲動 / Scrollable voice line timeline" style="display:none;width:100%;position:relative;overflow-x:auto;overflow-y:hidden;margin:8px auto 0;background:#101014;border-radius:10px"><div id="vlspacer" aria-hidden="true" style="position:absolute;top:0;left:0;height:1px;pointer-events:none"></div><canvas id="vlchart" width="720" height="240" style="position:sticky;left:0;display:block;width:100%;height:240px;margin:0;background:#101014;border-radius:0"></canvas></div><div id="vlnav" class="row" style="display:none;justify-content:space-between"><button id="vlprev" type="button" aria-label="上一段 Previous segment">← 上一段</button><span id="vlwindow" class="note" style="margin:0;text-align:center"></span><button id="vlnext" type="button" aria-label="下一段 Next segment">下一段 →</button></div><details class="more"><summary>聲線圖說明 Chart guide</summary><div class="note">可左右捲動看整段，預設停在最後唱到的位置。淺灰線＝麥克風偵測到的音高（音頭與沒有目標音的地方也會畫；換氣、靜音留白）。淡綠色帶＝目標音 ±25 ¢；橘線＝目標音；綠點＝這個音有至少 80% 的計分時間在 ±25 ¢ 內；紅點＝需加強。點與唱準率用同一套計分。若用喇叭播放，麥克風仍可能收到伴奏，請戴耳機。 Scroll left or right to review; opens at the last sung section. White = detected mic pitch, even outside scored frames. Gaps are left blank. The green band is ±25 ¢ around the orange target. Green/red dots use the same scoring as Accuracy. Use headphones to avoid playback bleed.</div></details>';
+ part.innerHTML='<b>聲線圖 Voice line</b><div id="vlstatus" class="note"></div><div id="vlscroll" tabindex="0" role="region" aria-label="聲線圖時間軸，可左右捲動 / Scrollable voice line timeline" style="display:none;width:100%;position:relative;overflow-x:auto;overflow-y:hidden;margin:8px auto 0;background:#101014;border-radius:10px"><div id="vlspacer" aria-hidden="true" style="position:absolute;top:0;left:0;height:1px;pointer-events:none"></div><canvas id="vlchart" width="720" height="240" style="position:sticky;left:0;display:block;width:100%;height:240px;margin:0;background:#101014;border-radius:0"></canvas></div><div id="vlnav" class="row" style="display:none;justify-content:space-between"><button id="vlprev" type="button" aria-label="上一段 Previous segment">← 上一段</button><span id="vlwindow" class="note" style="margin:0;text-align:center"></span><button id="vlnext" type="button" aria-label="下一段 Next segment">下一段 →</button></div><details class="more"><summary>聲線圖說明 Chart guide</summary><div class="note">可左右捲動看整段，預設停在最後唱到的位置。淺灰線＝麥克風偵測到的音高（音頭與沒有目標音的地方也會畫；換氣、靜音留白；短暫且孤立的八度跳點不畫）。淡綠色帶＝目標音 ±25 ¢；橘線＝目標音；綠點＝這個音有至少 80% 的計分時間在 ±25 ¢ 內；紅點＝需加強。點與唱準率用同一套計分。若用喇叭播放，麥克風仍可能收到伴奏，請戴耳機。 Scroll left or right to review; opens at the last sung section. White = detected mic pitch, even outside scored frames. Gaps are left blank and isolated octave spikes are hidden. The green band is ±25 ¢ around the orange target. Green/red dots use the same scoring as Accuracy. Use headphones to avoid playback bleed.</div></details>';
  box.appendChild(part);
- const runs=[];let run=[];
+ let runs=[];let run=[];
  const flush=()=>{if(run.length>=3&&run[run.length-1].t-run[0].t>=0.04)runs.push(run);run=[]};
  for(const a of rows){const p=a[1],f=a[4],t=a[0];
   if(typeof f!=='number'||!(f>0)||!Number.isFinite(f)||p<0||p>total){flush();continue}
   const m=69+12*Math.log2(f/440),l=run[run.length-1];
   if(l&&(t-l.t>0.15||p<=l.p||p-l.p>0.15*Math.max(1,r.sp)+0.025||Math.abs(m-l.m)>3))flush();
   run.push({p,m,t});
- }flush();
+ }flush();runs=vlFilterRuns(runs,nts,r.shift);
  const status=part.querySelector('#vlstatus'),cv=part.querySelector('#vlchart');
  if(!runs.length){status.textContent='這次沒有偵測到足夠連續的麥克風音高。請確認麥克風開啟並戴耳機。 No sustained mic pitch detected. Check the mic and use headphones.';return}
  let a=total,b=0,lo=Infinity,hi=-Infinity;
