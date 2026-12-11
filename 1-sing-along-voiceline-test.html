@@ -38,7 +38,7 @@ details.blk summary{font-size:15px;font-weight:600;cursor:pointer}
 window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener('unhandledrejection',function(ev){show((ev.reason&&ev.reason.message)||ev.reason)})})();</script>
 <main>
 <h1>MIDI 跟唱音準練習 <span style="font-weight:400">/ Sing-Along Pitch Trainer</span></h1>
-<p class="sub">v1.9a-vl5a 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
+<p class="sub">v1.9a-vl6 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
 <section><label class="drop" id="drop" for="fi">點擊選取 MIDI 檔（.mid / .midi，可多選）<br><small>一個檔含全部聲部，或每個聲部一個檔，都可以。Tap to choose MIDI files: one file with all parts, or one file per part.</small><input type="file" id="fi" multiple><span class="pill">選擇 MIDI 檔 Choose MIDI</span></label><label class="drop" id="drop2" for="fi2" style="margin-top:8px">匯入單聲部音檔（mp3 / wav / m4a…）<br><small>只適合「單一聲部、沒有伴奏」的錄音，會自動偵測音高當作目標音；多聲部混音的偵測不可靠。 Single-part recordings only (no accompaniment): pitch is detected automatically as the target. Unreliable for polyphonic mixes.</small><input type="file" id="fi2" multiple accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba,.wma,audio/*"><span class="pill">選擇音檔 Choose audio</span></label>
 <label class="drop" id="drop3" for="fi3" style="margin-top:8px">匯入樂譜（.musicxml / .mxl，選填）<br><small>純粹用來「看譜跟唱」，會跟目前播放位置同步捲動；不影響播放或音準偵測，可以不匯入。 Optional sheet music for following along — scrolls in sync with playback. Doesn't affect playback or pitch detection; you can skip this.</small><input type="file" id="fi3" accept=".musicxml,.mxl,.xml"><span class="pill">選擇樂譜檔 Choose score</span></label>
 <div class="row"><button id="fsb1" type="button" hidden>📁 MIDI：記住資料夾 Remember folder</button><button id="fsb2" type="button" hidden>📁 音檔：記住資料夾 Remember folder</button></div>
@@ -1560,7 +1560,7 @@ function suggestLat(r,st){if(!r.me||!r.me.length||st.tgt<8)return null;const row
 function vlChart(box,r,st){
  const rows=r.rows,nts=r.me||[],total=S.total;if(!rows.length||!(total>0))return;
  const part=document.createElement('div');part.className='res';part.style.marginTop='10px';
- part.innerHTML='<b>聲線圖 Voice line</b><div id="vlstatus" class="note"></div><canvas id="vlchart" width="720" height="240" style="width:100%;max-width:720px;display:none;margin:8px auto;background:#101014;border-radius:10px" hidden></canvas><details class="more"><summary>聲線圖說明 Chart guide</summary><div class="note">淺灰線＝麥克風偵測到的音高（音頭與沒有目標音的地方也會畫；換氣、靜音留白）。淡綠色帶＝目標音 ±25 ¢；橘線＝目標音；綠點＝這個音有至少 80% 的計分時間在 ±25 ¢ 內；紅點＝需加強。點與唱準率用同一套計分。若用喇叭播放，麥克風仍可能收到伴奏，請戴耳機。 White = detected mic pitch, even outside scored frames. Gaps are left blank. The green band is ±25 ¢ around the orange target. Green/red dots use the same scoring as Accuracy. Use headphones to avoid playback bleed.</div></details>';
+ part.innerHTML='<b>聲線圖 Voice line</b><div id="vlstatus" class="note"></div><div id="vlscroll" tabindex="0" role="region" aria-label="聲線圖時間軸，可左右捲動 / Scrollable voice line timeline" style="display:none;width:100%;position:relative;overflow-x:auto;overflow-y:hidden;margin:8px auto 0;background:#101014;border-radius:10px"><div id="vlspacer" aria-hidden="true" style="position:absolute;top:0;left:0;height:1px;pointer-events:none"></div><canvas id="vlchart" width="720" height="240" style="position:sticky;left:0;display:block;width:100%;height:240px;margin:0;background:#101014;border-radius:0"></canvas></div><div id="vlnav" class="row" style="display:none;justify-content:space-between"><button id="vlprev" type="button" aria-label="上一段 Previous segment">← 上一段</button><span id="vlwindow" class="note" style="margin:0;text-align:center"></span><button id="vlnext" type="button" aria-label="下一段 Next segment">下一段 →</button></div><details class="more"><summary>聲線圖說明 Chart guide</summary><div class="note">可左右捲動看整段，預設停在最後唱到的位置。淺灰線＝麥克風偵測到的音高（音頭與沒有目標音的地方也會畫；換氣、靜音留白）。淡綠色帶＝目標音 ±25 ¢；橘線＝目標音；綠點＝這個音有至少 80% 的計分時間在 ±25 ¢ 內；紅點＝需加強。點與唱準率用同一套計分。若用喇叭播放，麥克風仍可能收到伴奏，請戴耳機。 Scroll left or right to review; opens at the last sung section. White = detected mic pitch, even outside scored frames. Gaps are left blank. The green band is ±25 ¢ around the orange target. Green/red dots use the same scoring as Accuracy. Use headphones to avoid playback bleed.</div></details>';
  box.appendChild(part);
  const runs=[];let run=[];
  const flush=()=>{if(run.length>=3&&run[run.length-1].t-run[0].t>=0.04)runs.push(run);run=[]};
@@ -1579,24 +1579,53 @@ function vlChart(box,r,st){
  const vis=[];nts.forEach((n,i)=>{if(n.s1>a&&n.s0<b){const m=n.m+r.shift;vis.push({n,i,m});lo=Math.min(lo,m);hi=Math.max(hi,m)}});
  lo-=2;hi+=2;
  status.textContent='本次偵測範圍 Detected section：'+fmt1(a)+'–'+fmt1(b)+(vis.length?'':' · 這段沒有目標音 No target notes here');
- cv.style.display="block";cv.hidden=false;const ctx=cv.getContext('2d'),W=cv.width,H=cv.height,L=42,R=W-12,T=8,B=H-25;
- const X=p=>L+(p-a)/(b-a)*(R-L),Y=m=>T+(hi-m)/(hi-lo)*(B-T);
+ const sc=part.querySelector('#vlscroll'),spacer=part.querySelector('#vlspacer'),nav=part.querySelector('#vlnav'),where=part.querySelector('#vlwindow'),prev=part.querySelector('#vlprev'),next=part.querySelector('#vlnext');
+ sc.style.display='block';
+ const ctx=cv.getContext('2d'),L=42,T=8,H=240,B=H-25;
+ let W=0,R=0,plot=0,pixels=0,scale=0,dpr=1,pending=0,ro;
+ function render(){
+  if(!part.isConnected||plot<=0)return;
+  const offset=sc.scrollLeft,p0=a+offset/scale,p1=Math.min(b,a+(offset+plot)/scale);
+  const X=p=>L+(p-a)*scale-offset,Y=m=>T+(hi-m)/(hi-lo)*(B-T);
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  ctx.lineCap='butt';ctx.lineWidth=1;
  ctx.font='12px sans-serif';ctx.strokeStyle='#303037';ctx.fillStyle='#aaaab5';ctx.textAlign='right';
  const step=hi-lo>24?4:hi-lo>13?2:1;
  for(let m=Math.ceil(lo/step)*step;m<=hi;m+=step){const y=Y(m);ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(R,y);ctx.stroke();ctx.fillText(nn(m),L-5,y+4)}
- for(let k=0;k<=4;k++){const p=a+(b-a)*k/4;ctx.textAlign=k===4?'right':k===0?'left':'center';ctx.fillText(fmt1(p),X(p),H-5)}
+ ctx.textAlign='center';const tick=scale>=120?0.5:1;for(let p=Math.ceil(p0/tick)*tick;p<=p1+1e-7;p+=tick){const x=X(p);if(x>=L+14&&x<=R-14)ctx.fillText(fmt1(p),x,H-5)}
  ctx.save();ctx.beginPath();ctx.rect(L-4,T-4,R-L+8,B-T+8);ctx.clip();
- for(const {n,m} of vis){const x0=X(Math.max(a,n.s0)),x1=X(Math.min(b,n.s1));ctx.fillStyle='rgba(47,191,170,.34)';ctx.fillRect(x0,Y(m+0.25),x1-x0,Y(m-0.25)-Y(m+0.25));ctx.fillStyle='#F5922F';ctx.fillRect(x0,Y(m)-1.25,x1-x0,2.5)}
+ for(const {n,m} of vis){if(n.s1<=p0||n.s0>=p1)continue;const x0=X(Math.max(p0,n.s0)),x1=X(Math.min(p1,n.s1));ctx.fillStyle='rgba(47,191,170,.34)';ctx.fillRect(x0,Y(m+0.25),x1-x0,Y(m-0.25)-Y(m+0.25));ctx.fillStyle='#F5922F';ctx.fillRect(x0,Y(m)-1.25,x1-x0,2.5)}
  ctx.lineWidth=2.4;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#F0F1F4';
- for(const run of runs){ctx.beginPath();run.forEach(({p},i)=>{const m=run.slice(Math.max(0,i-1),i+2).map(q=>q.m).sort((x,y)=>x-y);i?ctx.lineTo(X(p),Y(m[m.length>>1])):ctx.moveTo(X(p),Y(m[m.length>>1]))});ctx.stroke()}
+ for(const v of traces){if(v.at(-1).p<p0||v[0].p>p1)continue;const idx=(p)=>{let l=0,h=v.length;while(l<h){const m=(l+h)>>1;if(v[m].p<p)l=m+1;else h=m}return l};const s=Math.max(0,idx(p0)-1),e=Math.min(v.length,idx(p1)+1);ctx.beginPath();for(let i=s;i<e;i++){const {p,m}=v[i];i>s?ctx.lineTo(X(p),Y(m)):ctx.moveTo(X(p),Y(m))}ctx.stroke()}
  ctx.textAlign='left';ctx.font='11px sans-serif';
  for(const {n,i,m} of vis){const pn=st.notes.get(i);if(!pn||pn.t<0.15||!pn.v)continue;
-  const p=(n.s0+n.s1)/2;if(p<a||p>b)continue;
+  const p=(n.s0+n.s1)/2;if(p<p0||p>p1)continue;
   const mean=pn.sum/pn.v,ok=pn.ok/pn.t>=0.8,x=X(p),y=Math.max(T+4,Math.min(B-4,Y(m+mean/100)));
   ctx.fillStyle=ok?'#4ADE80':'#FF5C5C';ctx.beginPath();ctx.arc(x,y,3,0,2*Math.PI);ctx.fill();
   if(!ok&&pn.t>=0.4){const lab=(mean>0?'+':'')+Math.round(mean)+'¢';ctx.fillText(lab,Math.min(x+5,R-ctx.measureText(lab).width),Math.max(T+12,y-5))}
  }
  ctx.restore();
+  where.textContent=fmt1(p0)+'–'+fmt1(p1);prev.disabled=offset<=1;next.disabled=offset+sc.clientWidth>=sc.scrollWidth-1;
+ }
+ const traces=runs.map(run=>run.map(({p},i)=>{const m=run.slice(Math.max(0,i-1),i+2).map(q=>q.m).sort((x,y)=>x-y);return {p,m:m[m.length>>1]}}));
+ const redraw=()=>{if(!pending)pending=requestAnimationFrame(()=>{pending=0;render()})};
+ function fit(init){
+  const tail=init||sc.scrollLeft>=pixels-plot-2;
+  W=sc.clientWidth;if(W<=60)return;R=W-12;plot=R-L;
+  pixels=Math.max(plot,Math.ceil((b-a)*90));scale=pixels/(b-a);
+  spacer.style.width=(W+pixels-plot)+'px';
+  dpr=Math.min(2,window.devicePixelRatio||1);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  nav.style.display=pixels>plot?'flex':'none';
+  if(tail)sc.scrollLeft=sc.scrollWidth-sc.clientWidth;
+  render();
+ }
+ const jump=dir=>sc.scrollBy({left:dir*plot*0.8,behavior:'smooth'});
+ prev.onclick=()=>jump(-1);next.onclick=()=>jump(1);sc.addEventListener('scroll',redraw,{passive:true});
+ if(typeof ResizeObserver==='function'){
+  if(box._vlObserver)box._vlObserver.disconnect();
+  ro=new ResizeObserver(()=>{if(part.isConnected)fit(false);else ro.disconnect()});box._vlObserver=ro;ro.observe(sc);
+ }
+ fit(true);
 }
 function finalizeRec(){const r=S.rec;S.rec=null;const box=$('result');
  if(!r||!r.rows.length){box.innerHTML='';return}
