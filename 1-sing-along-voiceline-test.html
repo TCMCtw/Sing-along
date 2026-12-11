@@ -38,7 +38,7 @@ details.blk summary{font-size:15px;font-weight:600;cursor:pointer}
 window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener('unhandledrejection',function(ev){show((ev.reason&&ev.reason.message)||ev.reason)})})();</script>
 <main>
 <h1>MIDI 跟唱音準練習 <span style="font-weight:400">/ Sing-Along Pitch Trainer</span></h1>
-<p class="sub">v1.9a-vl5 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
+<p class="sub">v1.9a-vl5a 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
 <section><label class="drop" id="drop" for="fi">點擊選取 MIDI 檔（.mid / .midi，可多選）<br><small>一個檔含全部聲部，或每個聲部一個檔，都可以。Tap to choose MIDI files: one file with all parts, or one file per part.</small><input type="file" id="fi" multiple><span class="pill">選擇 MIDI 檔 Choose MIDI</span></label><label class="drop" id="drop2" for="fi2" style="margin-top:8px">匯入單聲部音檔（mp3 / wav / m4a…）<br><small>只適合「單一聲部、沒有伴奏」的錄音，會自動偵測音高當作目標音；多聲部混音的偵測不可靠。 Single-part recordings only (no accompaniment): pitch is detected automatically as the target. Unreliable for polyphonic mixes.</small><input type="file" id="fi2" multiple accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba,.wma,audio/*"><span class="pill">選擇音檔 Choose audio</span></label>
 <label class="drop" id="drop3" for="fi3" style="margin-top:8px">匯入樂譜（.musicxml / .mxl，選填）<br><small>純粹用來「看譜跟唱」，會跟目前播放位置同步捲動；不影響播放或音準偵測，可以不匯入。 Optional sheet music for following along — scrolls in sync with playback. Doesn't affect playback or pitch detection; you can skip this.</small><input type="file" id="fi3" accept=".musicxml,.mxl,.xml"><span class="pill">選擇樂譜檔 Choose score</span></label>
 <div class="row"><button id="fsb1" type="button" hidden>📁 MIDI：記住資料夾 Remember folder</button><button id="fsb2" type="button" hidden>📁 音檔：記住資料夾 Remember folder</button></div>
@@ -1560,7 +1560,7 @@ function suggestLat(r,st){if(!r.me||!r.me.length||st.tgt<8)return null;const row
 function vlChart(box,r,st){
  const rows=r.rows,nts=r.me||[],total=S.total;if(!rows.length||!(total>0))return;
  const part=document.createElement('div');part.className='res';part.style.marginTop='10px';
- part.innerHTML='<b>聲線圖 Voice line</b><div id="vlstatus" class="note"></div><canvas id="vlchart" width="720" height="240" style="width:100%;max-width:720px;display:none;margin:8px auto;background:#101014;border-radius:10px" hidden></canvas><details class="more"><summary>聲線圖說明 Chart guide</summary><div class="note">淺灰線＝麥克風偵測到的音高（音頭與沒有目標音的地方也會畫；換氣、靜音留白）。淡橘色帶＝目標音 ±25 ¢；橘線＝目標音；綠點＝這個音有至少 80% 的計分時間在 ±25 ¢ 內；紅點＝需加強。點與唱準率用同一套計分。若用喇叭播放，麥克風仍可能收到伴奏，請戴耳機。 White = detected mic pitch, even outside scored frames. Gaps are left blank. The shaded band is ±25 ¢ around the orange target. Green/red dots use the same scoring as Accuracy. Use headphones to avoid playback bleed.</div></details>';
+ part.innerHTML='<b>聲線圖 Voice line</b><div id="vlstatus" class="note"></div><canvas id="vlchart" width="720" height="240" style="width:100%;max-width:720px;display:none;margin:8px auto;background:#101014;border-radius:10px" hidden></canvas><details class="more"><summary>聲線圖說明 Chart guide</summary><div class="note">淺灰線＝麥克風偵測到的音高（音頭與沒有目標音的地方也會畫；換氣、靜音留白）。淡綠色帶＝目標音 ±25 ¢；橘線＝目標音；綠點＝這個音有至少 80% 的計分時間在 ±25 ¢ 內；紅點＝需加強。點與唱準率用同一套計分。若用喇叭播放，麥克風仍可能收到伴奏，請戴耳機。 White = detected mic pitch, even outside scored frames. Gaps are left blank. The green band is ±25 ¢ around the orange target. Green/red dots use the same scoring as Accuracy. Use headphones to avoid playback bleed.</div></details>';
  box.appendChild(part);
  const runs=[];let run=[];
  const flush=()=>{if(run.length>=3&&run[run.length-1].t-run[0].t>=0.04)runs.push(run);run=[]};
@@ -1586,7 +1586,7 @@ function vlChart(box,r,st){
  for(let m=Math.ceil(lo/step)*step;m<=hi;m+=step){const y=Y(m);ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(R,y);ctx.stroke();ctx.fillText(nn(m),L-5,y+4)}
  for(let k=0;k<=4;k++){const p=a+(b-a)*k/4;ctx.textAlign=k===4?'right':k===0?'left':'center';ctx.fillText(fmt1(p),X(p),H-5)}
  ctx.save();ctx.beginPath();ctx.rect(L-4,T-4,R-L+8,B-T+8);ctx.clip();
- for(const {n,m} of vis){const x0=X(Math.max(a,n.s0)),x1=X(Math.min(b,n.s1));ctx.fillStyle='rgba(245,146,47,.23)';ctx.fillRect(x0,Y(m+0.25),x1-x0,Y(m-0.25)-Y(m+0.25));ctx.fillStyle='#F5922F';ctx.fillRect(x0,Y(m)-1.25,x1-x0,2.5)}
+ for(const {n,m} of vis){const x0=X(Math.max(a,n.s0)),x1=X(Math.min(b,n.s1));ctx.fillStyle='rgba(47,191,170,.34)';ctx.fillRect(x0,Y(m+0.25),x1-x0,Y(m-0.25)-Y(m+0.25));ctx.fillStyle='#F5922F';ctx.fillRect(x0,Y(m)-1.25,x1-x0,2.5)}
  ctx.lineWidth=2.4;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#F0F1F4';
  for(const run of runs){ctx.beginPath();run.forEach(({p},i)=>{const m=run.slice(Math.max(0,i-1),i+2).map(q=>q.m).sort((x,y)=>x-y);i?ctx.lineTo(X(p),Y(m[m.length>>1])):ctx.moveTo(X(p),Y(m[m.length>>1]))});ctx.stroke()}
  ctx.textAlign='left';ctx.font='11px sans-serif';
