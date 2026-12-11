@@ -38,7 +38,7 @@ details.blk summary{font-size:15px;font-weight:600;cursor:pointer}
 window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener('unhandledrejection',function(ev){show((ev.reason&&ev.reason.message)||ev.reason)})})();</script>
 <main>
 <h1>MIDI 跟唱音準練習 <span style="font-weight:400">/ Sing-Along Pitch Trainer</span></h1>
-<p class="sub">v1.9a-vl8 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
+<p class="sub">v1.9a-vl9 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
 <section><label class="drop" id="drop" for="fi">點擊選取 MIDI 檔（.mid / .midi，可多選）<br><small>一個檔含全部聲部，或每個聲部一個檔，都可以。Tap to choose MIDI files: one file with all parts, or one file per part.</small><input type="file" id="fi" multiple><span class="pill">選擇 MIDI 檔 Choose MIDI</span></label><label class="drop" id="drop2" for="fi2" style="margin-top:8px">匯入單聲部音檔（mp3 / wav / m4a…）<br><small>只適合「單一聲部、沒有伴奏」的錄音，會自動偵測音高當作目標音；多聲部混音的偵測不可靠。 Single-part recordings only (no accompaniment): pitch is detected automatically as the target. Unreliable for polyphonic mixes.</small><input type="file" id="fi2" multiple accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba,.wma,audio/*"><span class="pill">選擇音檔 Choose audio</span></label>
 <label class="drop" id="drop3" for="fi3" style="margin-top:8px">匯入樂譜（.musicxml / .mxl，選填）<br><small>純粹用來「看譜跟唱」，會跟目前播放位置同步捲動；不影響播放或音準偵測，可以不匯入。 Optional sheet music for following along — scrolls in sync with playback. Doesn't affect playback or pitch detection; you can skip this.</small><input type="file" id="fi3" accept=".musicxml,.mxl,.xml"><span class="pill">選擇樂譜檔 Choose score</span></label>
 <div class="row"><button id="fsb1" type="button" hidden>📁 MIDI：記住資料夾 Remember folder</button><button id="fsb2" type="button" hidden>📁 音檔：記住資料夾 Remember folder</button></div>
@@ -1627,7 +1627,14 @@ function vlChart(box,r,st){
  ctx.restore();
   where.textContent=fmt1(p0)+'–'+fmt1(p1);prev.disabled=offset<=1;next.disabled=offset+sc.clientWidth>=sc.scrollWidth-1;
  }
- const traces=runs.map(run=>run.map(({p},i)=>{const m=run.slice(Math.max(0,i-1),i+2).map(q=>q.m).sort((x,y)=>x-y);return {p,m:m[m.length>>1]}}));
+ // Sing-Back style centered median, using real time rather than its fixed 10 ms frame count.
+ // Only the rendered contour is smoothed. Do not cross a breath, mute or existing pitch break.
+ const traces=runs.map(run=>{let l=0,h=0;return run.map(({p,t})=>{
+  while(run[l].t<t-0.100001)l++;
+  while(h<run.length&&run[h].t<=t+0.100001)h++;
+  const m=run.slice(l,h).map(q=>q.m).sort((x,y)=>x-y),k=m.length>>1;
+  return {p,m:m.length%2?m[k]:(m[k-1]+m[k])/2};
+ })});
  const redraw=()=>{if(!pending)pending=requestAnimationFrame(()=>{pending=0;render()})};
  function fit(init){
   const tail=init||sc.scrollLeft>=pixels-plot-2;
