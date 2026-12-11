@@ -38,7 +38,7 @@ details.blk summary{font-size:15px;font-weight:600;cursor:pointer}
 window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener('unhandledrejection',function(ev){show((ev.reason&&ev.reason.message)||ev.reason)})})();</script>
 <main>
 <h1>MIDI 跟唱音準練習 <span style="font-weight:400">/ Sing-Along Pitch Trainer</span></h1>
-<p class="sub">v1.9a-vl1 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
+<p class="sub">v1.9a-vl2 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
 <section><label class="drop" id="drop" for="fi">點擊選取 MIDI 檔（.mid / .midi，可多選）<br><small>一個檔含全部聲部，或每個聲部一個檔，都可以。Tap to choose MIDI files: one file with all parts, or one file per part.</small><input type="file" id="fi" multiple><span class="pill">選擇 MIDI 檔 Choose MIDI</span></label><label class="drop" id="drop2" for="fi2" style="margin-top:8px">匯入單聲部音檔（mp3 / wav / m4a…）<br><small>只適合「單一聲部、沒有伴奏」的錄音，會自動偵測音高當作目標音；多聲部混音的偵測不可靠。 Single-part recordings only (no accompaniment): pitch is detected automatically as the target. Unreliable for polyphonic mixes.</small><input type="file" id="fi2" multiple accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba,.wma,audio/*"><span class="pill">選擇音檔 Choose audio</span></label>
 <label class="drop" id="drop3" for="fi3" style="margin-top:8px">匯入樂譜（.musicxml / .mxl，選填）<br><small>純粹用來「看譜跟唱」，會跟目前播放位置同步捲動；不影響播放或音準偵測，可以不匯入。 Optional sheet music for following along — scrolls in sync with playback. Doesn't affect playback or pitch detection; you can skip this.</small><input type="file" id="fi3" accept=".musicxml,.mxl,.xml"><span class="pill">選擇樂譜檔 Choose score</span></label>
 <div class="row"><button id="fsb1" type="button" hidden>📁 MIDI：記住資料夾 Remember folder</button><button id="fsb2" type="button" hidden>📁 音檔：記住資料夾 Remember folder</button></div>
@@ -1557,24 +1557,31 @@ function suggestLat(r,st){if(!r.me||!r.me.length||st.tgt<8)return null;const row
  const mx=Math.max(...sc),plateau=Ls.filter((L,i)=>sc[i]>=mx-0.01*st.tgt),best=plateau[plateau.length>>1],s0=score(r.lat0,false);
  if(Math.abs(best-r.lat0)<40||(mx-s0)/st.tgt<0.05)return null;
  const a0=st.ok/st.tgt;return{lat0:r.lat0,best,a0,a1:Math.min(1,a0+(score(best,true)-score(r.lat0,true))/st.tgt)}}
-function vlChart(box,r){
+function vlChart(box,r,st){
  const rows=r.rows,nts=r.me||[],sh=r.shift||0,total=S.total||(rows.length?rows[rows.length-1][1]:0);
- const pts=[];for(const w of rows){if(w[4]==='')continue;pts.push({s:w[1],m:69+12*Math.log2(w[4]/440),d:w[5]===''?null:w[5]})}
- if(!pts.length||!nts.length||!(total>0))return;
- const tm=nts.map(n=>n.m+sh);let lo=Math.min.apply(null,tm)-2,hi=Math.max.apply(null,tm)+2;
- pts.forEach(p=>{lo=Math.min(lo,p.m-1);hi=Math.max(hi,p.m+1)});
- box.insertAdjacentHTML('beforeend','<div class="res" style="margin-top:10px"><b>聲線圖 Voice line</b><canvas id="vlchart" width="720" height="240" style="width:100%;max-width:720px;display:block;margin:8px auto;background:#101014;border-radius:10px"></canvas><details class="more"><summary>聲線圖說明 Chart guide</summary><div class="note">淡色帶＝每個目標音 ±25 ¢ 的唱準範圍;亮綠線＝目標音高;灰線＝你實際唱的音高;綠點＝準的音(中位偏差 ±25 ¢ 內),紅點＝偏了的音並標出偏差。與上面唱準率同一把尺(±25 ¢)。 The band is each target note&rsquo;s ±25 ¢ in-tune range, the bright line is the target pitch, the gray line is what you actually sang. Green dots are in tune, red dots are off (labeled), on the same ±25 ¢ ruler as the accuracy above.</div></details></div>');
+ if(!rows.length||!nts.length||!(total>0))return;
+ const tm=nts.map(n=>n.m+sh);
+ let lo=Math.min.apply(null,tm)-3,hi=Math.max.apply(null,tm)+3;
+ const lo0=lo-9,hi0=hi+9; // 音域上限:目標音 ±12 半音(一個八度)。喇叭漏音/雜訊的亂跳音高不進來,比例尺不會被撐爆(Ray 12-11 測試頁圖壞掉案)
+ const pts=[]; // 曲線用 App 評分自己的平滑偏差(st.sm,±8 列 0.1s 內中位數):與唱準率同一批資料、同一把尺
+ for(let i2=0;i2<rows.length;i2++){const d=st.sm[i2];if(d==null)continue;const k=rows[i2][9];if(k==null||k<0||k>=nts.length)continue;const m=tm[k]+d/100;if(m<lo0||m>hi0)continue;pts.push({s:Math.max(0,Math.min(total,rows[i2][1])),m})}
+ pts.forEach(p=>{if(p.m-1<lo)lo=p.m-1;if(p.m+1>hi)hi=p.m+1});
+ box.insertAdjacentHTML('beforeend','<div class="res" style="margin-top:10px"><b>聲線圖 Voice line</b><canvas id="vlchart" width="720" height="240" style="width:100%;max-width:720px;display:block;margin:8px auto;background:#101014;border-radius:10px"></canvas><details class="more"><summary>聲線圖說明 Chart guide</summary><div class="note">淡色帶＝每個目標音 ±25 ¢ 的唱準範圍;亮綠線＝目標音高;灰線＝偵測到你唱的音高(評分用的同一批平滑資料);綠點＝唱準的音(這個音在 ±25 ¢ 內的時間 ≥80%),紅點＝需加強的音並標出平均偏差。與上面唱準率、「最需要加強的音」同一把尺。 The band is each target note&rsquo;s ±25 ¢ in-tune range, the bright line is the target pitch, the gray line is your detected singing (the same smoothed data the score uses). Green dots are notes sung in tune (in tune ≥80% of the note&rsquo;s time), red dots need work and are labeled with the mean deviation. Same ±25 ¢ ruler as the accuracy above.</div></details></div>');
  const cv=$('vlchart'),ctx=cv.getContext('2d'),W=720,H=240,LM=6,TM=8,BM=8;
  const X=s2=>LM+(s2/total)*(W-LM-4),Y=m=>TM+(1-(m-lo)/(hi-lo))*(H-TM-BM);
  ctx.lineWidth=1;ctx.strokeStyle='#2a2a2e';
  for(let m=Math.ceil(lo);m<=hi;m++){const y=Y(m);ctx.beginPath();ctx.moveTo(LM,y);ctx.lineTo(W-4,y);ctx.stroke()}
- nts.forEach((n,i)=>{const t2=tm[i];const xa=X(Math.max(0,n.s0)),xb=X(Math.min(total,n.s1));if(xb<=xa)return;ctx.fillStyle='rgba(47,191,170,.12)';ctx.fillRect(xa,Y(t2+0.25),xb-xa,Y(t2-0.25)-Y(t2+0.25));ctx.fillStyle='rgba(74,222,128,.55)';ctx.fillRect(xa,Y(t2)-1,xb-xa,2)});
+ nts.forEach((n,i2)=>{const t2=tm[i2];const xa=X(Math.max(0,n.s0)),xb=X(Math.min(total,n.s1));if(xb<=xa)return;ctx.fillStyle='rgba(47,191,170,.12)';ctx.fillRect(xa,Y(t2+0.25),xb-xa,Y(t2-0.25)-Y(t2+0.25));ctx.fillStyle='rgba(74,222,128,.55)';ctx.fillRect(xa,Y(t2)-1,xb-xa,2)});
  let run=[];
- const flush=()=>{const n=run.length;if(n>1){const sm=run.map((_,i)=>{const a=[];for(let k=Math.max(0,i-2);k<=Math.min(n-1,i+2);k++)a.push(run[k].m);a.sort((x,y)=>x-y);return a[a.length>>1]});ctx.lineWidth=1.5;ctx.strokeStyle='#9AA5A0';ctx.beginPath();ctx.moveTo(X(run[0].s),Y(sm[0]));for(let i=1;i<n;i++)ctx.lineTo(X(run[i].s),Y(sm[i]));ctx.stroke()}run=[]};
+ const flush=()=>{const n=run.length;if(n>1){const sm2=run.map((_,i2)=>{const a=[];for(let k=Math.max(0,i2-2);k<=Math.min(n-1,i2+2);k++)a.push(run[k].m);a.sort((x,y)=>x-y);return a[a.length>>1]});ctx.lineWidth=1.5;ctx.strokeStyle='#9AA5A0';ctx.beginPath();ctx.moveTo(X(run[0].s),Y(sm2[0]));for(let i2=1;i2<n;i2++)ctx.lineTo(X(run[i2].s),Y(sm2[i2]));ctx.stroke()}run=[]};
  pts.forEach(p=>{const l=run[run.length-1];if(l&&(p.s-l.s>0.15||Math.abs(p.m-l.m)>3))flush();run.push(p)});flush();
- const byNote=new Map();
- rows.forEach(w=>{if(w[6]!==1||w[5]===''||w[9]<0)return;if(!byNote.has(w[9]))byNote.set(w[9],[]);byNote.get(w[9]).push(w[5])});
- byNote.forEach((ds,i)=>{if(i<0||i>=nts.length)return;ds.sort((a,b)=>a-b);const med=ds[ds.length>>1];const n=nts[i],t2=tm[i];const x=X((n.s0+n.s1)/2),y=Y(t2+med/100);const ok=Math.abs(med)<=25;ctx.fillStyle=ok?'#4ADE80':'#FF5C5C';ctx.beginPath();ctx.arc(x,y,4,0,7);ctx.fill();if(!ok){ctx.font='10px sans-serif';ctx.fillText((med>0?'+':'')+Math.round(med)+'¢',x+6,y-4)}});
+ st.notes.forEach((pn,k)=>{ // 點用 App 評分自己的 per-note 統計(st.notes):與唱準率、最需要加強的音完全相同
+  if(pn.t<0.4||k<0||k>=nts.length)return; // 與「最需要加強的音」同一個 0.4 秒門檻
+  const n=nts[k],mean=pn.v?pn.sum/pn.v:0,acc=pn.t?pn.ok/pn.t:0;
+  const x=X(Math.max(0,Math.min(total,(n.s0+n.s1)/2))),y=Y(pn.m+mean/100),ok=acc>=0.8;
+  ctx.fillStyle=ok?'#4ADE80':'#FF5C5C';ctx.beginPath();ctx.arc(x,Math.max(TM+4,Math.min(H-BM-4,y)),4,0,7);ctx.fill();
+  if(!ok){ctx.font='10px sans-serif';ctx.fillText((mean>0?'+':'')+Math.round(mean)+'¢',x+6,Math.max(TM+4,Math.min(H-BM-4,y))-4)}
+ });
 }
 function finalizeRec(){const r=S.rec;S.rec=null;const box=$('result');
  if(!r||!r.rows.length){box.innerHTML='';return}
@@ -1586,7 +1593,7 @@ function finalizeRec(){const r=S.rec;S.rec=null;const box=$('result');
  +'<table><tr><td>嚴格（±10 ¢ 內） Strict</td><td>'+pct(strict)+'%</td></tr><tr><td>有唱到 Voiced</td><td>'+pct(vc)+'%</td></tr><tr><td>有唱出聲的部分唱準 Accuracy when voiced</td><td>'+(accV==null?'—':pct(accV)+'%')+'</td></tr><tr><td>平均偏差 Mean deviation</td><td>'+sg(mean)+' ¢</td></tr><tr><td>穩定度（80% 的時間在內） Steadiness (80% of the time within)</td><td>'+(st.p80==null?'—':'±'+Math.round(st.p80)+' ¢')+'</td></tr><tr><td>評分的目標音時間 Target time</td><td>'+st.tgt.toFixed(1)+' s</td></tr></table>'
  +(weak.length?'<div class="note">最需要加強的音 Weakest notes：'+weak.map(p=>nn(p.m)+'（'+fmt1(p.s0)+'）'+pct(p.acc)+'%').join('、')+'</div>':'')+'<button id="dlrec" type="button">⬇ 下載記錄 Download record (CSV)</button>'
  +(sug?'<div class="note" style="color:var(--gold);font-weight:600;margin-top:10px">延遲建議 Latency hint：你的聲音比目前的設定（'+sug.lat0+' ms）'+(sug.best>sug.lat0?'再晚':'再早')+'約 '+Math.abs(sug.best-sug.lat0)+' ms。把延遲補償設為 '+sug.best+' ms，畫面上你的線會和目標貼合'+(sug.a1-sug.a0>=0.01?'，唱準率約可從 '+pct(sug.a0)+'% 提高到 '+pct(sug.a1)+'%':'')+'。 Your voice is about '+Math.abs(sug.best-sug.lat0)+' ms '+(sug.best>sug.lat0?'later':'earlier')+' than the current setting ('+sug.lat0+' ms); setting '+sug.best+' ms lines your trace up with the target'+(sug.a1-sug.a0>=0.01?' and raises the accuracy from about '+pct(sug.a0)+'% to '+pct(sug.a1)+'%':'')+'.<br><button id="applylat" type="button">套用 '+sug.best+' ms Apply</button></div>':'')+'</div>';
- try{vlChart(box,r)}catch(e){}
+ try{vlChart(box,r,st)}catch(e){}
  S.lastRec={r,st,acc,accV,strict,vc,mean,sd};$('dlrec').onclick=downloadRec;const ab=$('applylat');if(ab)ab.onclick=()=>{S.latMs=sug.best;latUI();ab.textContent='已套用 Applied ✓ '+sug.best+' ms'}}
 function downloadRec(){const x=S.lastRec;if(!x)return;const r=x.r,st=x.st,q=v=>'"'+String(v).replace(/"/g,'""')+'"',L=[],p2=n=>String(n).padStart(2,'0'),d=r.when,day=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),stamp=day.replace(/-/g,'')+'-'+p2(d.getHours())+p2(d.getMinutes());
  L.push('項目 Item,值 Value');
