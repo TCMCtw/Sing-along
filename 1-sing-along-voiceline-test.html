@@ -38,7 +38,7 @@ details.blk summary{font-size:15px;font-weight:600;cursor:pointer}
 window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener('unhandledrejection',function(ev){show((ev.reason&&ev.reason.message)||ev.reason)})})();</script>
 <main>
 <h1>MIDI 跟唱音準練習 <span style="font-weight:400">/ Sing-Along Pitch Trainer</span></h1>
-<p class="sub">v1.9a-vl3 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
+<p class="sub">v1.9a-vl4 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
 <section><label class="drop" id="drop" for="fi">點擊選取 MIDI 檔（.mid / .midi，可多選）<br><small>一個檔含全部聲部，或每個聲部一個檔，都可以。Tap to choose MIDI files: one file with all parts, or one file per part.</small><input type="file" id="fi" multiple><span class="pill">選擇 MIDI 檔 Choose MIDI</span></label><label class="drop" id="drop2" for="fi2" style="margin-top:8px">匯入單聲部音檔（mp3 / wav / m4a…）<br><small>只適合「單一聲部、沒有伴奏」的錄音，會自動偵測音高當作目標音；多聲部混音的偵測不可靠。 Single-part recordings only (no accompaniment): pitch is detected automatically as the target. Unreliable for polyphonic mixes.</small><input type="file" id="fi2" multiple accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba,.wma,audio/*"><span class="pill">選擇音檔 Choose audio</span></label>
 <label class="drop" id="drop3" for="fi3" style="margin-top:8px">匯入樂譜（.musicxml / .mxl，選填）<br><small>純粹用來「看譜跟唱」，會跟目前播放位置同步捲動；不影響播放或音準偵測，可以不匯入。 Optional sheet music for following along — scrolls in sync with playback. Doesn't affect playback or pitch detection; you can skip this.</small><input type="file" id="fi3" accept=".musicxml,.mxl,.xml"><span class="pill">選擇樂譜檔 Choose score</span></label>
 <div class="row"><button id="fsb1" type="button" hidden>📁 MIDI：記住資料夾 Remember folder</button><button id="fsb2" type="button" hidden>📁 音檔：記住資料夾 Remember folder</button></div>
@@ -70,15 +70,15 @@ window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener(
 <div class="row"><button id="sa">設為 A Set A</button><button id="sb">設為 B Set B</button><button id="lp">🔁 反覆 Loop</button><button id="lc">清除 Clear</button></div>
 <div class="row"><label style="width:auto">A</label><div class="step"><button id="aD">−</button><button id="aU">+</button></div><label style="width:auto">B</label><div class="step"><button id="bD">−</button><button id="bU">+</button></div><span class="note" style="margin:0">每次 0.1 秒，可長按 0.1 s per tap, hold to repeat</span></div>
 <div class="bpm" style="font-size:16px" id="abt"></div>
-<div class="note">播放中可直接按「設為 A」「設為 B」標記當下位置；開啟反覆後會從 A 唱到 B，再回到 A，一直重複。 Press Set A / Set B while playing to mark the spot; with Loop on it plays A→B again and again.</div>
+<details class="more"><summary>A–B 反覆說明 A–B loop help</summary><div class="note">播放中可直接按「設為 A」「設為 B」標記當下位置；開啟反覆後會從 A 唱到 B，再回到 A，一直重複。 Press Set A / Set B while playing to mark the spot; with Loop on it plays A→B again and again.</div></details>
 <div class="note">拖曳滑桿可跳到曲子任何位置，播放中拖曳會立刻從那裡重新播放；停止後再按播放會從停止處繼續。速度與移調在按「播放」（或跳轉）時套用；音量、左右、靜音、我唱的聲部可即時調整。Drag to jump anywhere — while playing it restarts from there; Play resumes from where you stopped. Speed and key apply on Play or jump; volume, pan, mute and "My part" change live.</div></div></div></section>
 <section><h2>跟唱 Sing along</h2>
 <button id="pitch" disabled>🎵 起音 Start note</button> <button class="go" id="play" disabled>▶ 播放 Play</button> <button id="mic">🎤 麥克風 Mic</button><span id="lvlbox" title="麥克風音量：超過金色線才會偵測音高 Mic level: pitch is detected above the gold line" style="display:inline-block;position:relative;width:96px;height:12px;border:1px solid var(--line);border-radius:6px;vertical-align:middle;margin-left:8px;overflow:hidden"><span id="lvl" style="display:block;height:100%;width:0;background:#8a8a8f"></span><i style="position:absolute;left:20%;top:0;bottom:0;width:2px;background:#FFB84D"></i></span>
 <label class="note" style="display:block;margin-top:8px"><input type="checkbox" id="ci" checked> 前導拍 Count-in：按播放後先數 4 拍再開始 / 4 clicks before playback　拍數 beats <input type="number" id="cibeats" value="4" min="1" max="12" step="1" style="width:56px"> ｜ <input type="number" id="cibpm" value="90" min="20" max="400" step="0.1" style="width:76px"> BPM（跟著目標 BPM／速度 % 自動變，可自己改 follows target BPM / speed %, editable）</label>
 <div class="row" style="margin-top:8px"><label style="width:auto">延遲補償 Latency</label><div class="step"><button id="latD" type="button">−</button><span class="sv" id="latv">100 ms</span><button id="latU" type="button">+</button></div></div>
-<div class="note">從你出聲到畫面偵測到會有延遲（偵測約 20 ms，再加上麥克風與耳機；藍牙耳機常有 200–300 ms）。總覺得比線慢，就把數字加大；你唱的線和評分都會一起修正。唱完後評分區會建議數值。 There is a delay between your voice and the screen (analysis ~20 ms plus the mic and headphones; Bluetooth earbuds often add 200–300 ms). If you always seem behind the line, increase it: the line and the score are both corrected. After singing, the result panel suggests a value.</div>
+<details class="more"><summary>延遲補償說明 Latency help</summary><div class="note">從你出聲到畫面偵測到會有延遲（偵測約 20 ms，再加上麥克風與耳機；藍牙耳機常有 200–300 ms）。總覺得比線慢，就把數字加大；你唱的線和評分都會一起修正。唱完後評分區會建議數值。 There is a delay between your voice and the screen (analysis ~20 ms plus the mic and headphones; Bluetooth earbuds often add 200–300 ms). If you always seem behind the line, increase it: the line and the score are both corrected. After singing, the result panel suggests a value.</div></details>
 <div class="note" id="pnote" style="min-height:3em"></div>
-<p class="warn">請戴耳機，否則麥克風會收到伴奏。 Wear headphones, or the mic will pick up the accompaniment.</p>
+<p class="warn">請戴耳機。即使開啟回音消除，喇叭的伴奏仍可能收到。 Use headphones: echo cancellation may not remove all playback.</p>
 <div id="dev" style="height:48px;overflow:hidden">—</div><div id="tg" style="height:20px;overflow:hidden">目標 Target：—</div>
 <div id="scoreSection" style="display:none">
   <div class="row" style="flex-wrap:wrap;gap:4px 14px;margin-bottom:4px">
@@ -1558,35 +1558,50 @@ function suggestLat(r,st){if(!r.me||!r.me.length||st.tgt<8)return null;const row
  if(Math.abs(best-r.lat0)<40||(mx-s0)/st.tgt<0.05)return null;
  const a0=st.ok/st.tgt;return{lat0:r.lat0,best,a0,a1:Math.min(1,a0+(score(best,true)-score(r.lat0,true))/st.tgt)}}
 function vlChart(box,r,st){
- const rows=r.rows,nts=r.me||[],sh=r.shift||0,total=S.total||(rows.length?rows[rows.length-1][1]:0);
- if(!rows.length||!nts.length||!(total>0))return;
- const tm=nts.map(n=>n.m+sh);
- let lo=Math.min.apply(null,tm)-3,hi=Math.max.apply(null,tm)+3;
- const lo0=lo-9,hi0=hi+9; // 音域上限:目標音 ±12 半音(一個八度)。喇叭漏音/雜訊的亂跳音高不進來,比例尺不會被撐爆(Ray 12-11 測試頁圖壞掉案)
- const pts=[]; // 曲線用 App 評分自己的平滑偏差(st.sm,±8 列 0.1s 內中位數):與唱準率同一批資料、同一把尺
- for(let i2=0;i2<rows.length;i2++){const d=st.sm[i2];if(d==null)continue;const k=rows[i2][9];if(k==null||k<0||k>=nts.length)continue;const m=tm[k]+d/100;if(m<lo0||m>hi0)continue;pts.push({s:Math.max(0,Math.min(total,rows[i2][1])),m})}
- pts.forEach(p=>{if(p.m-1<lo)lo=p.m-1;if(p.m+1>hi)hi=p.m+1});
- box.insertAdjacentHTML('beforeend','<div class="res" style="margin-top:10px"><b>聲線圖 Voice line</b><canvas id="vlchart" width="720" height="240" style="width:100%;max-width:720px;display:block;margin:8px auto;background:#101014;border-radius:10px"></canvas><details class="more"><summary>聲線圖說明 Chart guide</summary><div class="note">淡色帶＝每個目標音 ±25 ¢ 的唱準範圍;亮綠線＝目標音高;灰線＝偵測到你唱的音高(評分用的同一批平滑資料);綠點＝唱準的音(這個音在 ±25 ¢ 內的時間 ≥80%),紅點＝需加強的音;0.4 秒以上的紅點標出平均偏差。與上面唱準率、「最需要加強的音」同一把尺。 The band is each target note&rsquo;s ±25 ¢ in-tune range, the bright line is the target pitch, the gray line is your detected singing (the same smoothed data the score uses). Green dots are notes sung in tune (in tune ≥80% of the note&rsquo;s time), red dots need work; red dots at least 0.4 s long are labeled with the mean deviation. Same ±25 ¢ ruler as the accuracy above.</div></details></div>');
- const cv=$('vlchart'),ctx=cv.getContext('2d'),W=720,H=240,LM=6,TM=8,BM=8;
- const X=s2=>LM+(s2/total)*(W-LM-4),Y=m=>TM+(1-(m-lo)/(hi-lo))*(H-TM-BM);
- ctx.lineWidth=1;ctx.strokeStyle='#2a2a2e';
- for(let m=Math.ceil(lo);m<=hi;m++){const y=Y(m);ctx.beginPath();ctx.moveTo(LM,y);ctx.lineTo(W-4,y);ctx.stroke()}
- nts.forEach((n,i2)=>{const t2=tm[i2];const xa=X(Math.max(0,n.s0)),xb=X(Math.min(total,n.s1));if(xb<=xa)return;ctx.fillStyle='rgba(47,191,170,.22)';ctx.fillRect(xa,Y(t2+0.25),xb-xa,Y(t2-0.25)-Y(t2+0.25));ctx.fillStyle='rgba(74,222,128,.55)';ctx.fillRect(xa,Y(t2)-1,xb-xa,2)});
- let run=[];
- const flush=()=>{const n=run.length;if(n>1){const sm2=run.map((_,i2)=>{const a=[];for(let k=Math.max(0,i2-2);k<=Math.min(n-1,i2+2);k++)a.push(run[k].m);a.sort((x,y)=>x-y);return a[a.length>>1]});ctx.lineWidth=2;ctx.strokeStyle='#B6C1BC';ctx.beginPath();ctx.moveTo(X(run[0].s),Y(sm2[0]));for(let i2=1;i2<n;i2++)ctx.lineTo(X(run[i2].s),Y(sm2[i2]));ctx.stroke()}run=[]};
- pts.forEach(p=>{const l=run[run.length-1];if(l&&(p.s-l.s>0.15||Math.abs(p.m-l.m)>3))flush();run.push(p)});flush();
- st.notes.forEach((pn,k)=>{ // 點用 App 評分自己的 per-note 統計(st.notes):與唱準率、最需要加強的音完全相同
-  if(pn.t<0.15||k<0||k>=nts.length)return; // vl3:0.15 秒以上的音都標點(0.4 門檻讓快歌幾乎沒有點,全擠在開頭長音);數字只標 0.4 秒以上的音(與「最需要加強的音」同門檻)
-  const n=nts[k],mean=pn.v?pn.sum/pn.v:0,acc=pn.t?pn.ok/pn.t:0;
-  const x=X(Math.max(0,Math.min(total,(n.s0+n.s1)/2))),y=Y(pn.m+mean/100),ok=acc>=0.8;
-  ctx.fillStyle=ok?'#4ADE80':'#FF5C5C';ctx.beginPath();ctx.arc(x,Math.max(TM+4,Math.min(H-BM-4,y)),4,0,7);ctx.fill();
-  if(!ok&&pn.t>=0.4){ctx.font='10px sans-serif';ctx.fillText((mean>0?'+':'')+Math.round(mean)+'¢',x+6,Math.max(TM+4,Math.min(H-BM-4,y))-4)}
- });
+ const rows=r.rows,nts=r.me||[],total=S.total;if(!rows.length||!(total>0))return;
+ const part=document.createElement('div');part.className='res';part.style.marginTop='10px';
+ part.innerHTML='<b>聲線圖 Voice line</b><div id="vlstatus" class="note"></div><canvas id="vlchart" width="720" height="240" style="width:100%;max-width:720px;display:none;margin:8px auto;background:#101014;border-radius:10px" hidden></canvas><details class="more"><summary>聲線圖說明 Chart guide</summary><div class="note">淺灰線＝麥克風偵測到的音高（音頭與沒有目標音的地方也會畫；換氣、靜音留白）。淡色帶＝目標音 ±25 ¢；綠線＝目標音；綠點＝這個音有至少 80% 的計分時間在 ±25 ¢ 內；紅點＝需加強。點與唱準率用同一套計分。若用喇叭播放，麥克風仍可能收到伴奏，請戴耳機。 White = detected mic pitch, even outside scored frames. Gaps are left blank. The shaded band is ±25 ¢ around the green target. Green/red dots use the same scoring as Accuracy. Use headphones to avoid playback bleed.</div></details>';
+ box.appendChild(part);
+ const runs=[];let run=[];
+ const flush=()=>{if(run.length>=3&&run[run.length-1].t-run[0].t>=0.04)runs.push(run);run=[]};
+ for(const a of rows){const p=a[1],f=a[4],t=a[0];
+  if(typeof f!=='number'||!(f>0)||!Number.isFinite(f)||p<0||p>total){flush();continue}
+  const m=69+12*Math.log2(f/440),l=run[run.length-1];
+  if(l&&(t-l.t>0.15||p<=l.p||p-l.p>0.15*Math.max(1,r.sp)+0.025||Math.abs(m-l.m)>3))flush();
+  run.push({p,m,t});
+ }flush();
+ const status=part.querySelector('#vlstatus'),cv=part.querySelector('#vlchart');
+ if(!runs.length){status.textContent='這次沒有偵測到足夠連續的麥克風音高。請確認麥克風開啟並戴耳機。 No sustained mic pitch detected. Check the mic and use headphones.';return}
+ let a=total,b=0,lo=Infinity,hi=-Infinity;
+ for(const run of runs)for(const {p,m} of run){a=Math.min(a,p);b=Math.max(b,p);lo=Math.min(lo,m);hi=Math.max(hi,m)}
+ a=Math.max(0,a-0.12);b=Math.min(total,b+0.12);
+ if(!(b>a))return;
+ const vis=[];nts.forEach((n,i)=>{if(n.s1>a&&n.s0<b){const m=n.m+r.shift;vis.push({n,i,m});lo=Math.min(lo,m);hi=Math.max(hi,m)}});
+ lo-=2;hi+=2;
+ status.textContent='本次偵測範圍 Detected section：'+fmt1(a)+'–'+fmt1(b)+(vis.length?'':' · 這段沒有目標音 No target notes here');
+ cv.style.display="block";cv.hidden=false;const ctx=cv.getContext('2d'),W=cv.width,H=cv.height,L=42,R=W-12,T=8,B=H-25;
+ const X=p=>L+(p-a)/(b-a)*(R-L),Y=m=>T+(hi-m)/(hi-lo)*(B-T);
+ ctx.font='12px sans-serif';ctx.strokeStyle='#303037';ctx.fillStyle='#aaaab5';ctx.textAlign='right';
+ const step=hi-lo>24?4:hi-lo>13?2:1;
+ for(let m=Math.ceil(lo/step)*step;m<=hi;m+=step){const y=Y(m);ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(R,y);ctx.stroke();ctx.fillText(nn(m),L-5,y+4)}
+ for(let k=0;k<=4;k++){const p=a+(b-a)*k/4;ctx.textAlign=k===4?'right':k===0?'left':'center';ctx.fillText(fmt1(p),X(p),H-5)}
+ ctx.save();ctx.beginPath();ctx.rect(L-4,T-4,R-L+8,B-T+8);ctx.clip();
+ for(const {n,m} of vis){const x0=X(Math.max(a,n.s0)),x1=X(Math.min(b,n.s1));ctx.fillStyle='rgba(47,191,170,.34)';ctx.fillRect(x0,Y(m+0.25),x1-x0,Y(m-0.25)-Y(m+0.25));ctx.fillStyle='rgba(74,222,128,.72)';ctx.fillRect(x0,Y(m)-0.7,x1-x0,1.4)}
+ ctx.lineWidth=2.4;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#F0F1F4';
+ for(const run of runs){ctx.beginPath();run.forEach(({p},i)=>{const m=run.slice(Math.max(0,i-1),i+2).map(q=>q.m).sort((x,y)=>x-y);i?ctx.lineTo(X(p),Y(m[m.length>>1])):ctx.moveTo(X(p),Y(m[m.length>>1]))});ctx.stroke()}
+ ctx.textAlign='left';ctx.font='11px sans-serif';
+ for(const {n,i,m} of vis){const pn=st.notes.get(i);if(!pn||pn.t<0.15||!pn.v)continue;
+  const p=(n.s0+n.s1)/2;if(p<a||p>b)continue;
+  const mean=pn.sum/pn.v,ok=pn.ok/pn.t>=0.8,x=X(p),y=Math.max(T+4,Math.min(B-4,Y(m+mean/100)));
+  ctx.fillStyle=ok?'#4ADE80':'#FF5C5C';ctx.beginPath();ctx.arc(x,y,3,0,2*Math.PI);ctx.fill();
+  if(!ok&&pn.t>=0.4){const lab=(mean>0?'+':'')+Math.round(mean)+'¢';ctx.fillText(lab,Math.min(x+5,R-ctx.measureText(lab).width),Math.max(T+12,y-5))}
+ }
+ ctx.restore();
 }
 function finalizeRec(){const r=S.rec;S.rec=null;const box=$('result');
  if(!r||!r.rows.length){box.innerHTML='';return}
  const st=scoreRows(r);
- if(st.tgt<0.5){box.innerHTML='<div class="note">沒有足夠的目標音時間可以評分（太短，或這段沒有目標音）。 Not enough target time to score.</div>';return}
+ if(st.tgt<0.5){box.innerHTML='<div class="note">沒有足夠的目標音時間可以評分（太短，或這段沒有目標音）。 Not enough target time to score.</div>';vlChart(box,r,st);return}
  const pct=x=>Math.round(100*x),acc=st.ok/st.tgt,accV=st.voiced?st.ok/st.voiced:null,strict=st.ok10/st.tgt,vc=st.voiced/st.tgt,mean=st.voiced?st.sum/st.voiced:0,sd=st.voiced?Math.sqrt(Math.max(0,st.sq/st.voiced-mean*mean)):0,sg=v=>(Math.round(v)>0?'+':'')+Math.round(v);
  const sug=suggestLat(r,st),notes=[...st.notes.values()].filter(p=>p.t>=0.4).map(p=>Object.assign({acc:p.ok/p.t},p)).sort((a,b)=>a.acc-b.acc||a.s0-b.s0),weak=notes.slice(0,3).filter(p=>p.acc<0.8),impWarn=r.warn?'<div class="note" style="color:#FFB84D;font-weight:600">⚠ 這個音檔匯入時偵測就不穩：'+r.warn+' 目標音可能不準，評分與聲線圖僅供參考。 Pitch detection for this file was unreliable at import, so targets, score and chart are only rough.</div>':'';
  box.innerHTML=impWarn+'<div class="res"><div class="big">唱準率 Accuracy　'+pct(acc)+'%</div><div class="note">在目標音的時間裡，音準偏差在 ±25 ¢ 以內的比例。每個音開頭的一小段不計（音長的 30%，最少 0.12 秒、最多 0.3 秒，給滑入和咬字），偏差先在同一個音裡取前後 0.1 秒（共 0.2 秒）的中位數，換氣和子音造成的短暫誤判不會被算成唱錯。 Share of target time within ±25 ¢. The start of each note is skipped (30% of its length, 0.12–0.3 s, for scoops and consonants) and each deviation is replaced by the median of ±0.1 s (0.2 s in total) within the same note, so short glitches from breaths and consonants are not counted as errors.</div>'
@@ -1648,7 +1663,7 @@ hold($('bD'),()=>{if(S.B!=null&&(S.A==null||S.B-S.A>0.3)){S.B=cl(S.B-0.1);change
 
 $('mic').onclick=async()=>{
  if(S.micOn){S.ms.getTracks().forEach(t=>t.stop());S.micOn=false;S.f0=-1;$('mic').classList.remove('on');return}
- try{const c=ac();S.ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+ try{const c=ac();S.ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
   S.an=c.createAnalyser();S.an.fftSize=4096;S.an.smoothingTimeConstant=0.6;c.createMediaStreamSource(S.ms).connect(S.an);S.micOn=true;$('mic').classList.add('on')}
  catch(e){alert('無法開啟麥克風：需要 https 網址，並允許麥克風權限。 Mic unavailable: needs https and microphone permission.')}};
 function yin(buf,sr){const N=1024,mx=Math.floor(sr/80),mn=Math.floor(sr/1000),o=Math.max(0,buf.length-(N+mx+2));
@@ -1672,7 +1687,7 @@ function frame(){requestAnimationFrame(frame);const c=S.ctx;let pos=+$('pos').va
   S.f0=lastF0;fd=new Float32Array(S.an.frequencyBinCount);S.an.getFloatFrequencyData(fd);
   if(S.f0>0&&tf){dev=1200*Math.log2(S.f0/tf);dev=((dev+600)%1200+1200)%1200-600}
   if(fresh&&dev!=null&&cur&&posC-cur.s0>=grace(cur)){const st=cur.stat||(cur.stat={c:0,s:0,q:0});st.c++;st.s+=dev;st.q+=dev*dev}
-  if(fresh&&S.playing){if(!S.rec)S.rec=newRec(c,me);const R2=S.rec,at=c.currentTime,gp=R2.prev==null?0:at-R2.prev,dt=gp>0&&gp<=0.3?gp:0;R2.prev=at;const cnt=!!(cur&&posC-cur.s0>=grace(cur));
+  if(fresh&&S.playing&&c.currentTime>=S.tStart){if(!S.rec)S.rec=newRec(c,me);const R2=S.rec,at=c.currentTime,gp=R2.prev==null?0:at-R2.prev,dt=gp>0&&gp<=0.3?gp:0;R2.prev=at;const cnt=!!(cur&&posC-cur.s0>=grace(cur));
    R2.rows.push([+(at-R2.t0).toFixed(3),+posC.toFixed(3),cur?nn(tm):'',cur?+tf.toFixed(2):'',S.f0>0?+S.f0.toFixed(2):'',dev!=null?+dev.toFixed(1):'',cnt?1:0,+(S.lvl||0).toFixed(4),+pos.toFixed(3),cur?me.notes.indexOf(cur):-1]);
   }
   if(S.f0>0&&S.playing)S.trace.push({s:posC,m:69+12*Math.log2(S.f0/440),d:dev});if(S.trace.length>600)S.trace.shift()}
