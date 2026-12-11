@@ -21,13 +21,24 @@ a{color:var(--teal)}
 .pill{display:inline-block;margin-top:10px;padding:8px 18px;border:1.5px solid var(--teal);border-radius:20px;color:var(--teal);font-size:14px}#fsb,#fsb1,#fsb2{margin-top:8px}
 .res{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}.res .big{font-size:26px;font-weight:700;color:var(--gold)}.res table{border-collapse:collapse;margin:8px 0;font-size:14px}.res td{padding:3px 14px 3px 0}
 #scoreInner img[id^="cursorImg"]{opacity:0!important}
+
+.pc{background:#1d1d20;border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.blk+.blk{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ph .t{font-size:17px;font-weight:600;flex:1;min-width:120px}.ph .t small{font-weight:400;color:var(--mut);font-size:12px}
+.ph .valx{font-size:19px;font-weight:700;display:flex;align-items:baseline;gap:2px;color:var(--ink)}
+.ph .valx input{width:74px;font-size:19px;font-weight:700;text-align:right;border:0;border-bottom:1px dashed var(--line);background:none;padding:2px 0;border-radius:0;color:var(--ink)}
+button.ic{width:38px;height:38px;padding:0;border-radius:50%;font-size:20px;line-height:1;border-color:var(--line);color:var(--mut);touch-action:manipulation}
+.sl{display:flex;align-items:center;gap:10px;margin-top:10px}
+.sl input[type=range]{flex:1;min-width:0;height:34px;accent-color:var(--teal)}
+.sl button{width:44px;height:44px;padding:0;border-radius:50%;font-size:24px;line-height:1;border:0;background:#2b2b30;color:var(--ink);touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+details.blk summary{font-size:15px;font-weight:600;cursor:pointer}
 </style></head><body>
 <div id="errbar" style="display:none;position:sticky;top:0;z-index:9;background:#5a1d1d;color:#fff;padding:8px 12px;font-size:13px"></div>
 <script>(function(){function show(t){var e=document.getElementById('errbar');if(e){e.style.display='block';e.textContent='⚠ 程式錯誤 Script error：'+t+'（請把這行文字告訴開發者 please report this line）'}}
 window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener('unhandledrejection',function(ev){show((ev.reason&&ev.reason.message)||ev.reason)})})();</script>
 <main>
 <h1>MIDI 跟唱音準練習 <span style="font-weight:400">/ Sing-Along Pitch Trainer</span></h1>
-<p class="sub">v1.9a · 練唱室 Practice Room · Harmony Ears App 5<br><a href="sing-along-manual-zh.html">📄 中文說明</a> · <a href="sing-along-manual-en.html">📄 EN Manual</a></p>
+<p class="sub">v1.9a 介面測試版 UI test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
 <section><label class="drop" id="drop" for="fi">點擊選取 MIDI 檔（.mid / .midi，可多選）<br><small>一個檔含全部聲部，或每個聲部一個檔，都可以。Tap to choose MIDI files: one file with all parts, or one file per part.</small><input type="file" id="fi" multiple><span class="pill">選擇 MIDI 檔 Choose MIDI</span></label><label class="drop" id="drop2" for="fi2" style="margin-top:8px">匯入單聲部音檔（mp3 / wav / m4a…）<br><small>只適合「單一聲部、沒有伴奏」的錄音，會自動偵測音高當作目標音；多聲部混音的偵測不可靠。 Single-part recordings only (no accompaniment): pitch is detected automatically as the target. Unreliable for polyphonic mixes.</small><input type="file" id="fi2" multiple accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba,.wma,audio/*"><span class="pill">選擇音檔 Choose audio</span></label>
 <label class="drop" id="drop3" for="fi3" style="margin-top:8px">匯入樂譜（.musicxml / .mxl，選填）<br><small>純粹用來「看譜跟唱」，會跟目前播放位置同步捲動；不影響播放或音準偵測，可以不匯入。 Optional sheet music for following along — scrolls in sync with playback. Doesn't affect playback or pitch detection; you can skip this.</small><input type="file" id="fi3" accept=".musicxml,.mxl,.xml"><span class="pill">選擇樂譜檔 Choose score</span></label>
 <div class="row"><button id="fsb1" type="button" hidden>📁 MIDI：記住資料夾 Remember folder</button><button id="fsb2" type="button" hidden>📁 音檔：記住資料夾 Remember folder</button></div>
@@ -36,27 +47,31 @@ window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener(
 <div class="note" id="fnote" style="font-size:13px"></div></section>
 <section><h2>聲部 Parts</h2><div id="list" class="note">尚未匯入 No file yet</div>
 <label class="note" style="display:block"><input type="checkbox" id="demo" checked> 聽得到我的聲部（參考音）/ Hear my part (guide tone)<br>取消勾選＝我的聲部靜音，自己唱來測試。 Untick to mute my part and test yourself.</label></section>
-<section><h2>速度 Tempo</h2>
+<section style="background:none;border:0;padding:0"><div class="pc">
+<div class="blk"><div class="ph"><span class="t">速度 Tempo <small>100% = 原速</small></span><span class="valx"><input type="number" id="b1" value="100" min="25" max="200" step="0.1" inputmode="decimal" aria-label="Speed %"><b>%</b></span><button class="ic" id="rs" aria-label="回 100% Reset" title="回 100% Reset">↻</button></div>
+<div class="sl"><button id="spD" type="button" aria-label="slower">−</button><input type="range" id="sl1" min="25" max="200" step="1" value="100"><button id="spU" type="button" aria-label="faster">+</button></div>
 <div class="row"><label style="width:auto">原曲 BPM（讀自檔案 from file）</label><b id="o">—</b></div>
 <div class="row"><label style="width:auto">目標 BPM Target</label><input type="number" id="b2" min="10" max="450" step="0.1" inputmode="decimal" disabled></div>
-<div class="row"><label style="width:auto">速度 Speed（100% = 原速）</label><input type="number" id="b1" value="100" min="25" max="200" step="0.1" inputmode="decimal"><b style="font-size:18px">%</b><button id="rs">回 100%</button></div>
 <div class="bpm" id="bpm"></div><div id="len" style="font-size:16px;font-weight:600;margin-top:6px"></div>
-<h2 style="margin-top:14px">移調 Transpose</h2>
-<div class="row"><label>半音</label><div class="step"><button id="smD">−</button><span class="sv" id="smv">0 st</span><button id="smU">+</button></div></div>
-<div class="row"><label>微調</label><div class="step"><button id="ctD">−</button><span class="sv" id="ctv">0 ¢</span><button id="ctU">+</button></div></div>
-<div class="note" id="pinfo"></div>
-<h2 style="margin-top:14px">音檔聲部的音質 Audio-part quality</h2>
+</div>
+<div class="blk"><div class="ph"><span class="t">移調 Transpose <small>半音 semitones</small></span><span class="valx" id="smv">0 st</span><button class="ic" id="rsT" aria-label="移調歸零 Reset" title="移調歸零 Reset">↻</button></div>
+<div class="sl"><button id="smD" type="button" aria-label="down">−</button><input type="range" id="sls" min="-12" max="12" step="1" value="0"><button id="smU" type="button" aria-label="up">+</button></div></div>
+<div class="blk"><div class="ph"><span class="t">微調 Fine-tune <small>cents</small></span><span class="valx" id="ctv">0 ¢</span><button class="ic" id="rsC" aria-label="微調歸零 Reset" title="微調歸零 Reset">↻</button></div>
+<div class="sl"><button id="ctD" type="button" aria-label="down">−</button><input type="range" id="slc" min="-50" max="50" step="1" value="0"><button id="ctU" type="button" aria-label="up">+</button></div>
+<div class="note" id="pinfo"></div></div>
+<details class="blk"><summary>音檔聲部的音質 Audio-part quality</summary>
 <div class="row"><select id="eng"><option value="hq" selected>高品質 High quality（較慢，音高較準）</option><option value="std">標準 Standard（快）</option></select></div>
 <label class="note" style="display:block"><input type="checkbox" id="fm" checked> 保留人聲音色（移調時）/ Keep voice timbre (when transposing)</label>
 <div class="note" id="engnote">變速或移調時，音檔聲部的原聲（含歌詞）會先處理再播放，高品質每 4 分鐘約需 20–60 秒；設定不變就不用重算。 With speed/key changes the real voice (with lyrics) is processed first; HQ takes ~20–60 s per 4 min; cached until settings change.</div>
-<h2 style="margin-top:14px">起點 Start</h2>
-<div class="row"><input type="range" id="pos" min="0" max="0" step="0.1" value="0"><span class="val" id="posv" style="width:90px">0 分 00 秒</span><button id="rw">⏮ 開頭</button></div>
-<h2 style="margin-top:14px">反覆 A-B Loop</h2>
+</details>
+<div class="blk"><div class="ph"><span class="t">起點 Start</span><span class="valx" id="posv" style="font-size:16px">0 分 00 秒</span><button id="rw" type="button">⏮ 開頭</button></div>
+<div class="sl"><input type="range" id="pos" min="0" max="0" step="0.1" value="0"></div></div>
+<div class="blk"><div class="ph"><span class="t">反覆 A-B Loop</span></div>
 <div class="row"><button id="sa">設為 A Set A</button><button id="sb">設為 B Set B</button><button id="lp">🔁 反覆 Loop</button><button id="lc">清除 Clear</button></div>
 <div class="row"><label style="width:auto">A</label><div class="step"><button id="aD">−</button><button id="aU">+</button></div><label style="width:auto">B</label><div class="step"><button id="bD">−</button><button id="bU">+</button></div><span class="note" style="margin:0">每次 0.1 秒，可長按 0.1 s per tap, hold to repeat</span></div>
 <div class="bpm" style="font-size:16px" id="abt"></div>
 <div class="note">播放中可直接按「設為 A」「設為 B」標記當下位置；開啟反覆後會從 A 唱到 B，再回到 A，一直重複。 Press Set A / Set B while playing to mark the spot; with Loop on it plays A→B again and again.</div>
-<div class="note">拖曳滑桿可跳到曲子任何位置，播放中拖曳會立刻從那裡重新播放；停止後再按播放會從停止處繼續。速度與移調在按「播放」（或跳轉）時套用；音量、左右、靜音、我唱的聲部可即時調整。Drag to jump anywhere — while playing it restarts from there; Play resumes from where you stopped. Speed and key apply on Play or jump; volume, pan, mute and "My part" change live.</div></section>
+<div class="note">拖曳滑桿可跳到曲子任何位置，播放中拖曳會立刻從那裡重新播放；停止後再按播放會從停止處繼續。速度與移調在按「播放」（或跳轉）時套用；音量、左右、靜音、我唱的聲部可即時調整。Drag to jump anywhere — while playing it restarts from there; Play resumes from where you stopped. Speed and key apply on Play or jump; volume, pan, mute and "My part" change live.</div></div></div></section>
 <section><h2>跟唱 Sing along</h2>
 <button id="pitch" disabled>🎵 起音 Start note</button> <button class="go" id="play" disabled>▶ 播放 Play</button> <button id="mic">🎤 麥克風 Mic</button><span id="lvlbox" title="麥克風音量：超過金色線才會偵測音高 Mic level: pitch is detected above the gold line" style="display:inline-block;position:relative;width:96px;height:12px;border:1px solid var(--line);border-radius:6px;vertical-align:middle;margin-left:8px;overflow:hidden"><span id="lvl" style="display:block;height:100%;width:0;background:#8a8a8f"></span><i style="position:absolute;left:20%;top:0;bottom:0;width:2px;background:#FFB84D"></i></span>
 <label class="note" style="display:block;margin-top:8px"><input type="checkbox" id="ci" checked> 前導拍 Count-in：按播放後先數 4 拍再開始 / 4 clicks before playback　拍數 beats <input type="number" id="cibeats" value="4" min="1" max="12" step="1" style="width:56px"> ｜ <input type="number" id="cibpm" value="90" min="20" max="400" step="0.1" style="width:76px"> BPM（跟著目標 BPM／速度 % 自動變，可自己改 follows target BPM / speed %, editable）</label>
@@ -1367,7 +1382,7 @@ function parseMidi(buf){
 
 const P=()=>{let v=+$('b1').value;if(!(v>0))v=100;v=Math.min(200,Math.max(25,v));return{tempo:v/100,pct:v}};
 function info(){const p=P(),tc=SM*100+CT,sg=v=>(v>0?'+':'')+v,b=S.bpm0,L=S.total;
- $('smv').textContent=sg(SM)+' st';$('ctv').textContent=sg(CT)+' ¢';
+ $('sl1').value=p.pct;$('sls').value=SM;$('slc').value=CT;$('smv').textContent=sg(SM)+' st';$('ctv').textContent=sg(CT)+' ¢';
  $('pinfo').textContent='合計 Total '+sg(tc)+' ¢（A4 440 → '+(440*Math.pow(2,tc/1200)).toFixed(2)+' Hz）。按住 +／− 可連續加減 Hold to repeat';
  $('o').textContent=b?b.toFixed(1)+' BPM':'—';$('b2').disabled=!b;if(document.activeElement!==$('b2'))$('b2').value=b?(b*p.tempo).toFixed(1):'';
  $('bpm').textContent=b?'現在 Now：'+(b*p.tempo).toFixed(1)+' BPM（原曲 '+b.toFixed(1)+' × '+p.pct+'%）':'匯入 MIDI 後顯示 BPM / BPM appears after import';
@@ -1383,7 +1398,12 @@ hold($('ctD'),()=>{CT=Math.max(-50,CT-1);info()});hold($('ctU'),()=>{CT=Math.min
 $('b1').addEventListener('input',info);$('b1').addEventListener('change',()=>{$('b1').value=P().pct;info()});
 $('b2').addEventListener('input',()=>{const t=+$('b2').value;if(S.bpm0>0&&t>0)$('b1').value=Math.round(t/S.bpm0*10000)/100;info()});
 $('b2').addEventListener('change',()=>{$('b1').value=P().pct;if(S.bpm0)$('b2').value=(S.bpm0*P().tempo).toFixed(1);info()});
-$('rs').onclick=()=>{$('b1').value=100;info()};$('pos').addEventListener('input',()=>{S.drag=true;info()});$('pos').addEventListener('change',()=>{S.drag=false;if(S.playing){stop();window.__noCI=true;$('play').click()}});
+$('rs').onclick=()=>{$('b1').value=100;info()};
+$('sl1').oninput=()=>{$('b1').value=$('sl1').value;info()};
+$('sls').oninput=()=>{SM=+$('sls').value;info()};$('slc').oninput=()=>{CT=+$('slc').value;info()};
+$('rsT').onclick=()=>{SM=0;info()};$('rsC').onclick=()=>{CT=0;info()};
+{const stp=d=>{$('b1').value=Math.min(200,Math.max(25,Math.round(P().pct)+d));info()};hold($('spD'),()=>stp(-1));hold($('spU'),()=>stp(1))}
+$('pos').addEventListener('input',()=>{S.drag=true;info()});$('pos').addEventListener('change',()=>{S.drag=false;if(S.playing){stop();window.__noCI=true;$('play').click()}});
 $('rw').onclick=()=>{const w=S.playing;if(w)stop();$('pos').value=0;info();if(w)$('play').click()};
 
 const eff=t=>t.mute?0:(t.id===S.me&&!$('demo').checked?0:t.vol);
