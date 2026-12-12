@@ -38,7 +38,7 @@ details.blk summary{font-size:15px;font-weight:600;cursor:pointer}
 window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener('unhandledrejection',function(ev){show((ev.reason&&ev.reason.message)||ev.reason)})})();</script>
 <main>
 <h1>MIDI 跟唱音準練習 <span style="font-weight:400">/ Sing-Along Pitch Trainer</span></h1>
-<p class="sub">v1.9a-vl14 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
+<p class="sub">v1.9a-vl15 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
 <section><label class="drop" id="drop" for="fi">點擊選取 MIDI 檔（.mid / .midi，可多選）<br><small>一個檔含全部聲部，或每個聲部一個檔，都可以。Tap to choose MIDI files: one file with all parts, or one file per part.</small><input type="file" id="fi" multiple><span class="pill">選擇 MIDI 檔 Choose MIDI</span></label><label class="drop" id="drop2" for="fi2" style="margin-top:8px">匯入單聲部音檔（mp3 / wav / m4a…）<br><small>只適合「單一聲部、沒有伴奏」的錄音，會自動偵測音高當作目標音；多聲部混音的偵測不可靠。 Single-part recordings only (no accompaniment): pitch is detected automatically as the target. Unreliable for polyphonic mixes.</small><input type="file" id="fi2" multiple accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba,.wma,audio/*"><span class="pill">選擇音檔 Choose audio</span></label>
 <label class="drop" id="drop3" for="fi3" style="margin-top:8px">匯入樂譜（.musicxml / .mxl，選填）<br><small>純粹用來「看譜跟唱」，會跟目前播放位置同步捲動；不影響播放或音準偵測，可以不匯入。 Optional sheet music for following along — scrolls in sync with playback. Doesn't affect playback or pitch detection; you can skip this.</small><input type="file" id="fi3" accept=".musicxml,.mxl,.xml"><span class="pill">選擇樂譜檔 Choose score</span></label>
 <div class="row"><button id="fsb1" type="button" hidden>📁 MIDI：記住資料夾 Remember folder</button><button id="fsb2" type="button" hidden>📁 音檔：記住資料夾 Remember folder</button></div>
@@ -74,7 +74,7 @@ window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener(
 <div class="note">拖曳滑桿可跳到曲子任何位置，播放中拖曳會立刻從那裡重新播放；停止後再按播放會從停止處繼續。速度與移調在按「播放」（或跳轉）時套用；音量、左右、靜音、我唱的聲部可即時調整。Drag to jump anywhere — while playing it restarts from there; Play resumes from where you stopped. Speed and key apply on Play or jump; volume, pan, mute and "My part" change live.</div></div></div></section>
 <section><h2>跟唱 Sing along</h2>
 <button id="pitch" disabled>🎵 起音 Start note</button> <button class="go" id="play" disabled>▶ 播放 Play</button> <button id="mic">🎤 麥克風 Mic</button><span id="lvlbox" title="麥克風音量：超過金色線才會偵測音高 Mic level: pitch is detected above the gold line" style="display:inline-block;position:relative;width:96px;height:12px;border:1px solid var(--line);border-radius:6px;vertical-align:middle;margin-left:8px;overflow:hidden"><span id="lvl" style="display:block;height:100%;width:0;background:#8a8a8f"></span><i style="position:absolute;left:20%;top:0;bottom:0;width:2px;background:#FFB84D"></i></span>
-<label class="note" style="display:block;margin-top:8px"><input type="checkbox" id="ci" checked> 前導拍 Count-in：按播放後先數 4 拍再開始 / 4 clicks before playback　拍數 beats <input type="number" id="cibeats" value="4" min="1" max="12" step="1" style="width:56px"> ｜ <input type="number" id="cibpm" value="90" min="20" max="400" step="0.1" style="width:76px"> BPM（跟著目標 BPM／速度 % 自動變，可自己改 follows target BPM / speed %, editable）</label>
+<label class="note" style="display:block;margin-top:8px"><input type="checkbox" id="vlSaveWav" autocomplete="off"> 保留這次錄音供下載（測試診斷，選勾）/ Keep this take for WAV download (optional)</label><div class="note">只留在本頁記憶體，不自動上傳；開始下一次練習或離開頁面就清除。 Stored on this page only; never uploaded automatically. Cleared on the next take or when leaving.</div><label class="note" style="display:block;margin-top:8px"><input type="checkbox" id="ci" checked> 前導拍 Count-in：按播放後先數 4 拍再開始 / 4 clicks before playback　拍數 beats <input type="number" id="cibeats" value="4" min="1" max="12" step="1" style="width:56px"> ｜ <input type="number" id="cibpm" value="90" min="20" max="400" step="0.1" style="width:76px"> BPM（跟著目標 BPM／速度 % 自動變，可自己改 follows target BPM / speed %, editable）</label>
 <div class="row" style="margin-top:8px"><label style="width:auto">延遲補償 Latency</label><div class="step"><button id="latD" type="button">−</button><span class="sv" id="latv">100 ms</span><button id="latU" type="button">+</button></div></div>
 <details class="more"><summary>延遲補償說明 Latency help</summary><div class="note">從你出聲到畫面偵測到會有延遲（偵測約 20 ms，再加上麥克風與耳機；藍牙耳機常有 200–300 ms）。總覺得比線慢，就把數字加大；你唱的線和評分都會一起修正。唱完後評分區會建議數值。 There is a delay between your voice and the screen (analysis ~20 ms plus the mic and headphones; Bluetooth earbuds often add 200–300 ms). If you always seem behind the line, increase it: the line and the score are both corrected. After singing, the result panel suggests a value.</div></details>
 <div class="note" id="pnote" style="min-height:3em"></div>
@@ -1627,18 +1627,32 @@ function vlRescore(r,traces){
  });
  return {...r,rows,offline:true};
 }
+function vlWav(epochs){
+ const chunks=epochs.flatMap(ep=>ep.groups).sort((a,b)=>a.t-b.t);if(!chunks.length)return null;
+ const sr=12000,origin=chunks[0].t;let count=0;
+ for(const g of chunks){const n=g.chunks.reduce((v,b)=>v+b.length,0);count=Math.max(count,Math.round((g.t-origin)*sr)+n);}
+ if(!count||count>600*sr)return null;
+ const out=new ArrayBuffer(44+2*count),d=new DataView(out),tag=(i,s)=>{for(let j=0;j<s.length;j++)d.setUint8(i+j,s.charCodeAt(j))};
+ tag(0,'RIFF');d.setUint32(4,36+2*count,true);tag(8,'WAVE');tag(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,sr,true);d.setUint32(28,2*sr,true);d.setUint16(32,2,true);d.setUint16(34,16,true);tag(36,'data');d.setUint32(40,2*count,true);
+ for(const g of chunks){let i=Math.round((g.t-origin)*sr);for(const b of g.chunks)for(const v of b)d.setInt16(44+2*i++,Math.round(Math.max(-1,Math.min(1,v))*32767),true);}
+ return new Blob([out],{type:'audio/wav'});
+}
+function vlWavButton(box,wav){
+ const row=document.createElement('div');row.className='row';const btn=document.createElement('button');btn.type='button';btn.id='vlDownloadWav';btn.textContent='⬇ 下載錄音 Download recording (WAV)';
+ btn.onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(wav);a.href=u;a.download='sing-along-diagnostic-'+new Date().toISOString().replace(/[:.]/g,'-')+'.wav';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),15000)};row.appendChild(btn);box.appendChild(row);
+}
 function vlRebuild(box,r,st,v){
  const wait=document.createElement('div');wait.className='note';wait.textContent='聲線分析中… Analyzing voice line…';wait.setAttribute('role','status');box.appendChild(wait);
- const total=S.total;let worker=null,alarm=0,done=false;
+ const total=S.total;let worker=null,alarm=0,done=false,wav=null;
  const finish=(runs,ms)=>{if(done)return;done=true;clearTimeout(alarm);if(worker)worker.terminate();for(const ep of v.epochs){vlCaps.delete(ep.id);ep.groups=[];ep.resolve();}if(vlJob===cancel)vlJob=null;
   if(!wait.isConnected)return;wait.remove();
   try{
    const traces=runs&&vlSmooth(vlFilterRuns(runs,r.me||[],r.shift));
    if(traces&&traces.length){const rr=vlRescore(r,traces);
-    if(rr.rows.some(a=>typeof a[4]==='number')){const ss=scoreRows(rr);vlScoreSummary(box,rr,ss);vlChart(box,rr,ss,traces,ms,total);return;}
+    if(rr.rows.some(a=>typeof a[4]==='number')){const ss=scoreRows(rr);vlScoreSummary(box,rr,ss);vlChart(box,rr,ss,traces,ms,total);if(wav)vlWavButton(box,wav);return;}
    }
   }catch(e){vlScoreSummary(box,r,st);}
-  try{vlScoreSummary(box,r,st);vlChart(box,r,st,null,ms,total);}catch(e){/* keep score */}
+  try{vlScoreSummary(box,r,st);vlChart(box,r,st,null,ms,total);if(wav)vlWavButton(box,wav);}catch(e){/* keep score */}
  };
  const cancel=()=>{wait.remove();finish(null)};vlCancel();vlJob=cancel;
  if(!v.epochs.length||v.overflow){finish(null);return}
@@ -1646,6 +1660,7 @@ function vlRebuild(box,r,st,v){
  Promise.race([Promise.all(v.epochs.map(ep=>ep.ready)),new Promise(ok=>setTimeout(ok,800))]).then(()=>{
   if(done)return;const epochs=v.epochs.filter(ep=>ep.groups.length).map(({from,x,sp,lat,loop,d0,d,a,groups})=>({from,x,sp,lat,loop,d0,d,a,groups}));
   if(!epochs.length){finish(null);return}
+  if(v.keep){try{wav=vlWav(epochs)}catch(e){wav=null}}
   try{const u=URL.createObjectURL(new Blob([VL_WORKER],{type:'text/javascript'}));try{worker=new Worker(u)}finally{URL.revokeObjectURL(u)}
    worker.onmessage=({data})=>finish(data.runs,data.ms);worker.onerror=()=>finish(null);
    worker.postMessage({epochs,total},epochs.flatMap(ep=>ep.groups.flatMap(g=>g.chunks.map(x=>x.buffer))));
@@ -1655,7 +1670,7 @@ function vlRebuild(box,r,st,v){
 function vlChart(box,r,st,offline=null,analysisMs,total=S.total){
  const rows=r.rows,nts=r.me||[];if(!rows.length||!(total>0))return;
  const part=document.createElement('div');part.className='res';part.style.marginTop='10px';
- part.innerHTML='<b>聲線圖 Voice line</b><div id="vlstatus" class="note"></div><div id="vlscroll" tabindex="0" role="region" aria-label="聲線圖時間軸，可左右捲動 / Scrollable voice line timeline" style="display:none;width:100%;position:relative;overflow-x:auto;overflow-y:hidden;margin:8px auto 0;background:#101014;border-radius:10px"><div id="vlspacer" aria-hidden="true" style="position:absolute;top:0;left:0;height:1px;pointer-events:none"></div><canvas id="vlchart" width="720" height="240" style="position:sticky;left:0;display:block;width:100%;height:240px;margin:0;background:#101014;border-radius:0"></canvas></div><div id="vlnav" class="row" style="display:none;justify-content:space-between"><button id="vlprev" type="button" aria-label="上一段 Previous segment">← 上一段</button><span id="vlwindow" class="note" style="margin:0;text-align:center"></span><button id="vlnext" type="button" aria-label="下一段 Next segment">下一段 →</button></div><details class="more"><summary>聲線圖說明 Chart guide</summary><div class="note">可左右捲動看整段，預設停在最後唱到的位置。淺灰線＝麥克風偵測到的音高（有錄後分析就用錄後分析，否則用即時取樣；音頭與沒有目標音的地方也會畫；換氣、靜音留白；短暫且孤立的八度跳點不畫）。淡綠色帶＝目標音 ±25 ¢；橘線＝目標音；綠點＝這個音有至少 80% 的計分時間在 ±25 ¢ 內；紅點＝需加強。點與唱準率用同一套計分。錄音只留在此裝置記憶體，分析後即丟棄。若用喇叭播放，麥克風仍可能收到伴奏，請戴耳機。 Scroll left or right to review; opens at the last sung section. White = detected mic pitch, analyzed after the take when available, even outside scored frames. The audio stays on this device and is discarded after analysis. Gaps are left blank and isolated octave spikes are hidden. The green band is ±25 ¢ around the orange target. Green/red dots use the same scoring as Accuracy. Use headphones to avoid playback bleed.</div></details>';
+ part.innerHTML='<b>聲線圖 Voice line</b><div id="vlstatus" class="note"></div><div id="vlscroll" tabindex="0" role="region" aria-label="聲線圖時間軸，可左右捲動 / Scrollable voice line timeline" style="display:none;width:100%;position:relative;overflow-x:auto;overflow-y:hidden;margin:8px auto 0;background:#101014;border-radius:10px"><div id="vlspacer" aria-hidden="true" style="position:absolute;top:0;left:0;height:1px;pointer-events:none"></div><canvas id="vlchart" width="720" height="240" style="position:sticky;left:0;display:block;width:100%;height:240px;margin:0;background:#101014;border-radius:0"></canvas></div><div id="vlnav" class="row" style="display:none;justify-content:space-between"><button id="vlprev" type="button" aria-label="上一段 Previous segment">← 上一段</button><span id="vlwindow" class="note" style="margin:0;text-align:center"></span><button id="vlnext" type="button" aria-label="下一段 Next segment">下一段 →</button></div><details class="more"><summary>聲線圖說明 Chart guide</summary><div class="note">可左右捲動看整段，預設停在最後唱到的位置。淺灰線＝麥克風偵測到的音高（有錄後分析就用錄後分析，否則用即時取樣；音頭與沒有目標音的地方也會畫；換氣、靜音留白；短暫且孤立的八度跳點不畫）。淡綠色帶＝目標音 ±25 ¢；橘線＝目標音；綠點＝這個音有至少 80% 的計分時間在 ±25 ¢ 內；紅點＝需加強。點與唱準率用同一套計分。錄音只留在此裝置記憶體，未勾選保留就於分析後丟棄。若用喇叭播放，麥克風仍可能收到伴奏，請戴耳機。 Scroll left or right to review; opens at the last sung section. White = detected mic pitch, analyzed after the take when available, even outside scored frames. The audio stays on this device and is discarded after analysis unless you opted to keep this take for download. Gaps are left blank and isolated octave spikes are hidden. The green band is ±25 ¢ around the orange target. Green/red dots use the same scoring as Accuracy. Use headphones to avoid playback bleed.</div></details>';
  box.appendChild(part);
  let runs=[];let run=[];
  const flush=()=>{if(run.length>=3&&run[run.length-1].t-run[0].t>=0.04)runs.push(run);run=[]};
@@ -1724,7 +1739,7 @@ function vlChart(box,r,st,offline=null,analysisMs,total=S.total){
  }
  fit(true);
 }
-function finalizeRec(){const r=S.rec;S.rec=null;const v=vlTake(),box=$('result');
+function finalizeRec(){const r=S.rec;S.rec=null;const v=vlTake(),box=$('result');v.keep=!!S.vlKeep;S.vlKeep=false;
  if(!r||!r.rows.length){for(const ep of v.epochs){vlCaps.delete(ep.id);ep.resolve()}box.innerHTML='';return}
  const st=scoreRows(r);vlScoreSummary(box,r,st,true);vlRebuild(box,r,st,v);
 }
@@ -1768,7 +1783,7 @@ function topUp(){if(!S.playing||!S.loopMode)return;const c=S.ctx;let k=0;while(S
 $('play').onclick=async()=>{if(S.playing){stop();finalizeRec();return}if(S.starting||!S.tracks.length)return;stopPitch();
  S.starting=true;$('play').disabled=true;const pt=$('play').textContent;if(!audioReady())$('play').textContent='⏳ 處理音檔中…';try{for(let k=0;k<3&&!audioReady();k++)await ensureAudio()}finally{S.starting=false;$('play').disabled=false;$('play').textContent=pt}
  if(S.playing)return;
- if(!S.rec){vlCancel();$('result').innerHTML='';}
+ if(!S.rec){vlCancel();$('result').innerHTML='';S.vlKeep=$('vlSaveWav').checked;$('vlSaveWav').checked=false;}
  const c=ac();S.sp=P().tempo;S.shift=SM+CT/100;S.trace=[];vlLiveAnchor={};S.lastPos=0;S.tracks.forEach(t=>t.notes.forEach(n=>{delete n.stat}));S.lastDone=null;S.curNote=null;S.X=startX();$('pos').value=S.X;const cbn=Math.max(1,Math.min(12,Math.round(+$('cibeats').value)||4)),ciN=($('ci').checked&&!window.__noCI)?cbn:0;window.__noCI=false;const civ=+$('cibpm').value,ciB=60/(civ>0?civ:90),t0=c.currentTime+0.3,tS=t0+ciN*ciB;S.tStart=tS;if(ciN)for(let i=0;i<ciN;i++){const ct=t0+i*ciB,co=c.createOscillator(),cg=c.createGain();co.type='sine';co.frequency.value=(i===0||(window.__ciComp&&i%3===0))?1760:1320;cg.gain.setValueAtTime(0.0001,ct);cg.gain.linearRampToValueAtTime(0.35,ct+0.004);cg.gain.exponentialRampToValueAtTime(0.0001,ct+0.08);co.connect(cg);cg.connect(c.destination);co.start(ct);co.stop(ct+0.1);co.onended=()=>{co._d=1};S.oscs.push(co)}
  const m=c.createGain(),lim=c.createDynamicsCompressor();lim.threshold.value=-6;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.003;lim.release.value=0.15;
  m.gain.setValueAtTime(0,tS-0.1);m.gain.linearRampToValueAtTime(0.9/Math.max(1,Math.sqrt(S.tracks.length)),tS);m.connect(lim);lim.connect(c.destination);
