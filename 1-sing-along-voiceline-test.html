@@ -38,7 +38,7 @@ details.blk summary{font-size:15px;font-weight:600;cursor:pointer}
 window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener('unhandledrejection',function(ev){show((ev.reason&&ev.reason.message)||ev.reason)})})();</script>
 <main>
 <h1>MIDI 跟唱音準練習 <span style="font-weight:400">/ Sing-Along Pitch Trainer</span></h1>
-<p class="sub">v1.9a-vl9 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
+<p class="sub">v1.9a-vl10 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
 <section><label class="drop" id="drop" for="fi">點擊選取 MIDI 檔（.mid / .midi，可多選）<br><small>一個檔含全部聲部，或每個聲部一個檔，都可以。Tap to choose MIDI files: one file with all parts, or one file per part.</small><input type="file" id="fi" multiple><span class="pill">選擇 MIDI 檔 Choose MIDI</span></label><label class="drop" id="drop2" for="fi2" style="margin-top:8px">匯入單聲部音檔（mp3 / wav / m4a…）<br><small>只適合「單一聲部、沒有伴奏」的錄音，會自動偵測音高當作目標音；多聲部混音的偵測不可靠。 Single-part recordings only (no accompaniment): pitch is detected automatically as the target. Unreliable for polyphonic mixes.</small><input type="file" id="fi2" multiple accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba,.wma,audio/*"><span class="pill">選擇音檔 Choose audio</span></label>
 <label class="drop" id="drop3" for="fi3" style="margin-top:8px">匯入樂譜（.musicxml / .mxl，選填）<br><small>純粹用來「看譜跟唱」，會跟目前播放位置同步捲動；不影響播放或音準偵測，可以不匯入。 Optional sheet music for following along — scrolls in sync with playback. Doesn't affect playback or pitch detection; you can skip this.</small><input type="file" id="fi3" accept=".musicxml,.mxl,.xml"><span class="pill">選擇樂譜檔 Choose score</span></label>
 <div class="row"><button id="fsb1" type="button" hidden>📁 MIDI：記住資料夾 Remember folder</button><button id="fsb2" type="button" hidden>📁 音檔：記住資料夾 Remember folder</button></div>
@@ -1410,7 +1410,7 @@ const eff=t=>t.mute?0:(t.id===S.me&&!$('demo').checked?0:t.vol);
 function applyLive(t){const o=S.live[t.id];if(!o)return;const n=S.ctx.currentTime;o.g.gain.setTargetAtTime(eff(t),n,0.02);o.pn.pan.setTargetAtTime(t.pan,n,0.02)}
 const applyAll=()=>S.tracks.forEach(applyLive);$('demo').onchange=applyAll;
 const recalc=()=>{S.total=0;S.tracks.forEach(t=>{t.notes.forEach(n=>{if(n.s1>S.total)S.total=n.s1});if(t.buf&&t.buf.duration>S.total)S.total=t.buf.duration})};
-function resetAll(){S.rec=null;$('result').innerHTML='';S.A=S.B=null;S.loop=false;SM=0;CT=0;$('b1').value=100;$('pos').value=0;S.bpm0=0;S.total=0;S.me=null;S.trace=[];$('fnote').textContent='';$('demo').checked=true;info()}
+function resetAll(){vlDrop();vlCancel();S.rec=null;$('result').innerHTML='';S.A=S.B=null;S.loop=false;SM=0;CT=0;$('b1').value=100;$('pos').value=0;S.bpm0=0;S.total=0;S.me=null;S.trace=[];$('fnote').textContent='';$('demo').checked=true;info()}
 function render(){const L=$('list');L.innerHTML='';
  if(!S.tracks.length){L.textContent='尚未匯入 No file yet';L.className='note';$('play').disabled=true;return}
  L.className='';$('play').disabled=false;
@@ -1577,20 +1577,62 @@ function vlFilterRuns(runs,notes,shift){
   return notes.some(n=>n.s0<=p&&p<n.s1&&Math.abs(n.m+shift-q.m)<=2);
  }).map(q=>q.v);
 }
-function vlChart(box,r,st){
- const rows=r.rows,nts=r.me||[],total=S.total;if(!rows.length||!(total>0))return;
+const VL_CAPTURE="class VoicePCM12 extends AudioWorkletProcessor{\n constructor(){super();this.k=1-Math.exp(-2*Math.PI*3400/sampleRate);this.rec=null;this.port.onmessage=({data:d})=>{if(d.start){this.finish();this.rec={...d,n:0,buf:new Float32Array(2400),i:0,a:0,b:0,phase:0,sum:0,weight:0};}else if(d.end){if(this.rec&&this.rec.id===d.id)this.finish();else this.port.postMessage({done:d.id});}}}\n chunk(r){if(!r.i)return;const b=r.i===r.buf.length?r.buf:r.buf.slice(0,r.i);this.port.postMessage({id:r.id,t:r.t0+(r.n-r.i)/12000,b},[b.buffer]);r.buf=new Float32Array(2400);r.i=0;}\n finish(){const r=this.rec;if(r){this.chunk(r);this.port.postMessage({done:r.id});this.rec=null;}}\n process(ins){const r=this.rec,x=ins[0]?.[0];if(!r||!x)return true;for(let j=0;j<x.length;j++){\n  const t=(currentFrame+j)/sampleRate;if(t<r.from)continue;if(t>=r.until){this.finish();break;}\n  if(r.t0===undefined)r.t0=t;\n  r.a+=this.k*(x[j]-r.a);r.b+=this.k*(r.a-r.b);\n  let v=12000;while(v>0){const w=Math.min(v,sampleRate-r.phase);r.sum+=w*r.b;r.weight+=w;r.phase+=w;v-=w;if(r.phase>=sampleRate){r.buf[r.i++]=r.sum/r.weight;r.n++;r.phase=0;r.sum=0;r.weight=0;if(r.i===r.buf.length)this.chunk(r);}}\n }return true;}\n}\nregisterProcessor('singalong-voice-pcm12',VoicePCM12);\n",VL_WORKER="  const FMIN = 60, FMAX = 1000;\n  function frameRms(x, s, n) { let a = 0; for (let i = s; i < s + n; i++) a += x[i] * x[i]; return Math.sqrt(a / n); }\n  // McLeod NSDF\n  function pitchFrame(x, s, n, sr) {\n    const maxLag = Math.min(Math.floor(sr / FMIN), n - 2), minLag = Math.max(2, Math.floor(sr / FMAX));\n    const nsdf = new Float32Array(maxLag + 2);\n    // \u53bb\u76f4\u6d41\n    let mean = 0; for (let i = 0; i < n; i++) mean += x[s + i]; mean /= n;\n    for (let lag = 0; lag <= maxLag; lag++) {\n      let acf = 0, m = 0;\n      for (let i = 0; i < n - lag; i++) { const a = x[s + i] - mean, b = x[s + i + lag] - mean; acf += a * b; m += a * a + b * b; }\n      nsdf[lag] = m > 0 ? 2 * acf / m : 0;\n    }\n    // \u627e\u6240\u6709\u6b63\u5411\u5cf0,\u9078\u7b2c\u4e00\u500b >= 0.9*\u6700\u9ad8\u5cf0\u7684\n    const peaks = []; let pos = false;\n    for (let lag = 1; lag < maxLag; lag++) {\n      if (nsdf[lag - 1] < 0 && nsdf[lag] >= 0) pos = true;\n      if (pos && nsdf[lag] > nsdf[lag - 1] && nsdf[lag] >= nsdf[lag + 1] && lag >= minLag) peaks.push(lag);\n      if (nsdf[lag] < 0) pos = false;\n    }\n    if (!peaks.length) return null;\n    let best = 0; peaks.forEach(l => { if (nsdf[l] > best) best = nsdf[l]; });\n    const pk = peaks.find(l => nsdf[l] >= 0.88 * best);\n    const a = nsdf[pk - 1], b = nsdf[pk], c = nsdf[pk + 1];\n    const d = (a - 2 * b + c); const sh = d !== 0 ? 0.5 * (a - c) / d : 0;\n    const lag = pk + sh;\n    return { f: sr / lag, clarity: best };\n  }\n  const toMidi = f => 69 + 12 * Math.log2(f / 440);\nfunction voiceRuns(input,total){\n const sr=12000,half=279,N=half*2,hop=120,out=[];\n for(const ep of input){\n  const frames=[];\n  for(const g of ep.groups){\n   const length=g.chunks.reduce((v,b)=>v+b.length,0),x=new Float32Array(length);let k=0;\n   for(const p of g.chunks){x.set(p,k);k+=p.length}\n   let prevLap=null,seq=null;\n   for(let s=0;s+N<=x.length;s+=hop){\n    const t=g.t+(s+half)/sr,e=t-ep.from;\n    if(e<0)continue;\n    const lap=ep.loop&&e>=ep.d0?1+Math.floor((e-ep.d0)/ep.d):0;\n    const p=(lap?ep.a+(e-ep.d0-(lap-1)*ep.d)*ep.sp:ep.x+e*ep.sp)-ep.lat*ep.sp;\n    if(p<0||p>total)continue;\n    if(lap!==prevLap){seq=[];frames.push(seq);prevLap=lap;}\n    const rms=frameRms(x,s,N),f=rms>0.0002?pitchFrame(x,s,N,sr):null;\n    seq.push({p,t,m:f?toMidi(f.f):null,rms,cl:f?f.clarity:0});\n   }\n  }\n  const rr=frames.flatMap(a=>a.map(f=>f.rms)).sort((a,b)=>a-b),nf=rr[Math.floor(rr.length*.1)]||0,p90=rr[Math.floor(rr.length*.9)]||0;\n  const gate=Math.max(.0003,Math.min(3*nf,.3*p90));\n  for(const seq of frames){let run=[],lastI=-1;\n   const flush=()=>{if(run.length>=4&&run.at(-1).t-run[0].t>=.035)out.push(run);run=[]};\n   for(let i=0;i<seq.length;i++){const f=seq[i];if(f.m===null||f.rms<gate||f.cl<(f.rms<.003?.9:f.rms<.01?.8:.7))continue;\n    const prev=run.at(-1);if(prev){const dt=f.t-prev.t,dm=Math.abs(f.m-prev.m);const breath=i-lastI>1&&seq.slice(lastI+1,i).some(g=>g.rms<Math.max(.0002,Math.min(gate*.45,Math.min(prev.rms,f.rms)*.12)));if(dt>.0701||(dt>.015&&(dm>.8||breath))||dm>3)flush();}\n    run.push({p:f.p,m:f.m,t:f.t,rms:f.rms});lastI=i;\n   }flush();\n  }\n }\n return out;\n}\nonmessage=({data})=>{const start=performance.now();try{postMessage({runs:voiceRuns(data.epochs,data.total),ms:performance.now()-start});}catch(e){postMessage({error:String(e)});}};\n";
+const vlCaps=new Map();let vlId=0,vlActive=null,vlEpochs=[],vlSamples=0,vlOverflow=false,vlJob=null;
+function vlPost(n,m){try{n.port.postMessage(m);return true}catch(e){return false}}
+async function vlAttach(c,src){
+ if(!c.audioWorklet||typeof AudioWorkletNode!=='function')return;
+ try{if(!S.vlLoaded){const u=URL.createObjectURL(new Blob([VL_CAPTURE],{type:'text/javascript'}));S.vlLoaded=c.audioWorklet.addModule(u).finally(()=>URL.revokeObjectURL(u));}
+  await S.vlLoaded;if(S.vlSrc!==src||!S.micOn)return;
+  const n=new AudioWorkletNode(c,'singalong-voice-pcm12',{numberOfInputs:1,numberOfOutputs:1,channelCount:1,channelCountMode:'explicit',outputChannelCount:[1]});
+  n.port.onmessage=({data:d})=>{if(d.done){const ep=vlCaps.get(d.done);if(ep){vlCaps.delete(ep.id);ep.resolve();}return}const ep=vlCaps.get(d.id);if(!ep||!d.b||vlOverflow)return;
+   vlSamples+=d.b.length;if(vlSamples>12000*600){vlOverflow=true;return}
+   let g=ep.groups.at(-1);if(!g||Math.abs(d.t-g.end)>.003){g={t:d.t,end:d.t,chunks:[]};ep.groups.push(g)}g.chunks.push(d.b);g.end=d.t+d.b.length/12000;
+  };
+  n.onprocessorerror=()=>{if(S.vlNode===n)S.vlNode=null;};src.connect(n);n.connect(c.destination);S.vlNode=n;
+  if(S.playing)vlBegin();
+ }catch(e){/* live scoring and the old contour still work */}
+}
+function vlBegin(){const n=S.vlNode;if(!n||!S.micOn||vlActive||vlOverflow)return;
+ let resolve;const ready=new Promise(ok=>{resolve=ok});const ep={id:++vlId,from:S.tStart,x:S.X,sp:S.sp,lat:S.latMs/1000,loop:S.loopMode,d0:S.d0,d:S.D,a:S.A0,groups:[],n,ready,resolve};
+ vlCaps.set(ep.id,ep);vlEpochs.push(ep);vlActive=ep;
+ if(!vlPost(n,{start:true,id:ep.id,from:ep.from,until:ep.from+600})){vlCaps.delete(ep.id);ep.resolve();vlActive=null;}
+}
+function vlEnd(){const ep=vlActive;if(!ep)return;vlActive=null;if(!vlPost(ep.n,{end:true,id:ep.id})){vlCaps.delete(ep.id);ep.resolve();}}
+function vlTake(){vlEnd();const v={epochs:vlEpochs,overflow:vlOverflow};vlEpochs=[];vlSamples=0;vlOverflow=false;return v}
+function vlDrop(){for(const ep of vlTake().epochs){vlCaps.delete(ep.id);ep.resolve()}}
+function vlCancel(){if(vlJob){vlJob();vlJob=null}}
+function vlRebuild(box,r,st,v){
+ const wait=document.createElement('div');wait.className='note';wait.textContent='聲線分析中… Analyzing voice line…';wait.setAttribute('role','status');box.appendChild(wait);
+ const total=S.total;let worker=null,alarm=0,done=false;
+ const finish=(runs,ms)=>{if(done)return;done=true;clearTimeout(alarm);if(worker)worker.terminate();for(const ep of v.epochs){vlCaps.delete(ep.id);ep.groups=[];ep.resolve();}if(vlJob===cancel)vlJob=null;
+  if(!wait.isConnected)return;wait.remove();try{const old=box.querySelector('#vlstatus')?.parentElement;if(old)old.remove();vlChart(box,r,st,runs&&runs.length?runs:null,ms,total);}catch(e){/* keep the results score */}};
+ const cancel=()=>{wait.remove();finish(null)};vlCancel();vlJob=cancel;
+ if(!v.epochs.length||v.overflow){finish(null);return}
+ alarm=setTimeout(()=>finish(null),20000);
+ Promise.race([Promise.all(v.epochs.map(ep=>ep.ready)),new Promise(ok=>setTimeout(ok,800))]).then(()=>{
+  if(done)return;const epochs=v.epochs.filter(ep=>ep.groups.length).map(({from,x,sp,lat,loop,d0,d,a,groups})=>({from,x,sp,lat,loop,d0,d,a,groups}));
+  if(!epochs.length){finish(null);return}
+  try{const u=URL.createObjectURL(new Blob([VL_WORKER],{type:'text/javascript'}));try{worker=new Worker(u)}finally{URL.revokeObjectURL(u)}
+   worker.onmessage=({data})=>finish(data.runs,data.ms);worker.onerror=()=>finish(null);
+   worker.postMessage({epochs,total},epochs.flatMap(ep=>ep.groups.flatMap(g=>g.chunks.map(x=>x.buffer))));
+  }catch(e){finish(null)}
+ });
+}
+function vlChart(box,r,st,offline=null,analysisMs,total=S.total){
+ const rows=r.rows,nts=r.me||[];if(!rows.length||!(total>0))return;
  const part=document.createElement('div');part.className='res';part.style.marginTop='10px';
- part.innerHTML='<b>聲線圖 Voice line</b><div id="vlstatus" class="note"></div><div id="vlscroll" tabindex="0" role="region" aria-label="聲線圖時間軸，可左右捲動 / Scrollable voice line timeline" style="display:none;width:100%;position:relative;overflow-x:auto;overflow-y:hidden;margin:8px auto 0;background:#101014;border-radius:10px"><div id="vlspacer" aria-hidden="true" style="position:absolute;top:0;left:0;height:1px;pointer-events:none"></div><canvas id="vlchart" width="720" height="240" style="position:sticky;left:0;display:block;width:100%;height:240px;margin:0;background:#101014;border-radius:0"></canvas></div><div id="vlnav" class="row" style="display:none;justify-content:space-between"><button id="vlprev" type="button" aria-label="上一段 Previous segment">← 上一段</button><span id="vlwindow" class="note" style="margin:0;text-align:center"></span><button id="vlnext" type="button" aria-label="下一段 Next segment">下一段 →</button></div><details class="more"><summary>聲線圖說明 Chart guide</summary><div class="note">可左右捲動看整段，預設停在最後唱到的位置。淺灰線＝麥克風偵測到的音高（音頭與沒有目標音的地方也會畫；換氣、靜音留白；短暫且孤立的八度跳點不畫）。淡綠色帶＝目標音 ±25 ¢；橘線＝目標音；綠點＝這個音有至少 80% 的計分時間在 ±25 ¢ 內；紅點＝需加強。點與唱準率用同一套計分。若用喇叭播放，麥克風仍可能收到伴奏，請戴耳機。 Scroll left or right to review; opens at the last sung section. White = detected mic pitch, even outside scored frames. Gaps are left blank and isolated octave spikes are hidden. The green band is ±25 ¢ around the orange target. Green/red dots use the same scoring as Accuracy. Use headphones to avoid playback bleed.</div></details>';
+ part.innerHTML='<b>聲線圖 Voice line</b><div id="vlstatus" class="note"></div><div id="vlscroll" tabindex="0" role="region" aria-label="聲線圖時間軸，可左右捲動 / Scrollable voice line timeline" style="display:none;width:100%;position:relative;overflow-x:auto;overflow-y:hidden;margin:8px auto 0;background:#101014;border-radius:10px"><div id="vlspacer" aria-hidden="true" style="position:absolute;top:0;left:0;height:1px;pointer-events:none"></div><canvas id="vlchart" width="720" height="240" style="position:sticky;left:0;display:block;width:100%;height:240px;margin:0;background:#101014;border-radius:0"></canvas></div><div id="vlnav" class="row" style="display:none;justify-content:space-between"><button id="vlprev" type="button" aria-label="上一段 Previous segment">← 上一段</button><span id="vlwindow" class="note" style="margin:0;text-align:center"></span><button id="vlnext" type="button" aria-label="下一段 Next segment">下一段 →</button></div><details class="more"><summary>聲線圖說明 Chart guide</summary><div class="note">可左右捲動看整段，預設停在最後唱到的位置。淺灰線＝麥克風偵測到的音高（有錄後分析就用錄後分析，否則用即時取樣；音頭與沒有目標音的地方也會畫；換氣、靜音留白；短暫且孤立的八度跳點不畫）。淡綠色帶＝目標音 ±25 ¢；橘線＝目標音；綠點＝這個音有至少 80% 的計分時間在 ±25 ¢ 內；紅點＝需加強。點與唱準率用同一套計分。錄音只留在此裝置記憶體，分析後即丟棄。若用喇叭播放，麥克風仍可能收到伴奏，請戴耳機。 Scroll left or right to review; opens at the last sung section. White = detected mic pitch, analyzed after the take when available, even outside scored frames. The audio stays on this device and is discarded after analysis. Gaps are left blank and isolated octave spikes are hidden. The green band is ±25 ¢ around the orange target. Green/red dots use the same scoring as Accuracy. Use headphones to avoid playback bleed.</div></details>';
  box.appendChild(part);
  let runs=[];let run=[];
  const flush=()=>{if(run.length>=3&&run[run.length-1].t-run[0].t>=0.04)runs.push(run);run=[]};
- for(const a of rows){const p=a[1],f=a[4],t=a[0];
+ if(!offline)for(const a of rows){const p=a[1],f=a[4],t=a[0];
   if(typeof f!=='number'||!(f>0)||!Number.isFinite(f)||p<0||p>total){flush();continue}
   const m=69+12*Math.log2(f/440),l=run[run.length-1];
   if(l&&(t-l.t>0.15||p<=l.p||p-l.p>0.15*Math.max(1,r.sp)+0.025||Math.abs(m-l.m)>3))flush();
   run.push({p,m,t});
- }flush();runs=vlFilterRuns(runs,nts,r.shift);
- const status=part.querySelector('#vlstatus'),cv=part.querySelector('#vlchart');
+ }flush();runs=vlFilterRuns(offline||runs,nts,r.shift);
+ const status=part.querySelector('#vlstatus'),cv=part.querySelector('#vlchart');status.dataset.source=offline?'offline':'live';if(offline&&Number.isFinite(analysisMs))status.dataset.analysisMs=analysisMs.toFixed(1);
  if(!runs.length){status.textContent='這次沒有偵測到足夠連續的麥克風音高。請確認麥克風開啟並戴耳機。 No sustained mic pitch detected. Check the mic and use headphones.';return}
  let a=total,b=0,lo=Infinity,hi=-Infinity;
  for(const run of runs)for(const {p,m} of run){a=Math.min(a,p);b=Math.max(b,p);lo=Math.min(lo,m);hi=Math.max(hi,m)}
@@ -1598,7 +1640,7 @@ function vlChart(box,r,st){
  if(!(b>a))return;
  const vis=[];nts.forEach((n,i)=>{if(n.s1>a&&n.s0<b){const m=n.m+r.shift;vis.push({n,i,m});lo=Math.min(lo,m);hi=Math.max(hi,m)}});
  lo-=2;hi+=2;
- status.textContent='本次偵測範圍 Detected section：'+fmt1(a)+'–'+fmt1(b)+(vis.length?'':' · 這段沒有目標音 No target notes here');
+ status.textContent='本次偵測範圍 Detected section：'+fmt1(a)+'–'+fmt1(b)+(vis.length?'':' · 這段沒有目標音 No target notes here')+(offline?' · 錄後分析 Post-take analysis':' · 即時取樣 Live samples');
  const sc=part.querySelector('#vlscroll'),spacer=part.querySelector('#vlspacer'),nav=part.querySelector('#vlnav'),where=part.querySelector('#vlwindow'),prev=part.querySelector('#vlprev'),next=part.querySelector('#vlnext');
  sc.style.display='block';
  const ctx=cv.getContext('2d'),L=42,T=8,H=240,B=H-25;
@@ -1654,17 +1696,17 @@ function vlChart(box,r,st){
  }
  fit(true);
 }
-function finalizeRec(){const r=S.rec;S.rec=null;const box=$('result');
- if(!r||!r.rows.length){box.innerHTML='';return}
+function finalizeRec(){const r=S.rec;S.rec=null;const v=vlTake(),box=$('result');
+ if(!r||!r.rows.length){for(const ep of v.epochs){vlCaps.delete(ep.id);ep.resolve()}box.innerHTML='';return}
  const st=scoreRows(r);
- if(st.tgt<0.5){box.innerHTML='<div class="note">沒有足夠的目標音時間可以評分（太短，或這段沒有目標音）。 Not enough target time to score.</div>';vlChart(box,r,st);return}
+ if(st.tgt<0.5){box.innerHTML='<div class="note">沒有足夠的目標音時間可以評分（太短，或這段沒有目標音）。 Not enough target time to score.</div>';vlRebuild(box,r,st,v);return}
  const pct=x=>Math.round(100*x),acc=st.ok/st.tgt,accV=st.voiced?st.ok/st.voiced:null,strict=st.ok10/st.tgt,vc=st.voiced/st.tgt,mean=st.voiced?st.sum/st.voiced:0,sd=st.voiced?Math.sqrt(Math.max(0,st.sq/st.voiced-mean*mean)):0,sg=v=>(Math.round(v)>0?'+':'')+Math.round(v);
  const sug=suggestLat(r,st),notes=[...st.notes.values()].filter(p=>p.t>=0.4).map(p=>Object.assign({acc:p.ok/p.t},p)).sort((a,b)=>a.acc-b.acc||a.s0-b.s0),weak=notes.slice(0,3).filter(p=>p.acc<0.8),impWarn=r.warn?'<div class="note" style="color:#FFB84D;font-weight:600">⚠ 這個音檔匯入時偵測就不穩：'+r.warn+' 目標音可能不準，評分與聲線圖僅供參考。 Pitch detection for this file was unreliable at import, so targets, score and chart are only rough.</div>':'';
  box.innerHTML=impWarn+'<div class="res"><div class="big">唱準率 Accuracy　'+pct(acc)+'%</div><div class="note">在目標音的時間裡，音準偏差在 ±25 ¢ 以內的比例。每個音開頭的一小段不計（音長的 30%，最少 0.12 秒、最多 0.3 秒，給滑入和咬字），偏差先在同一個音裡取前後 0.1 秒（共 0.2 秒）的中位數，換氣和子音造成的短暫誤判不會被算成唱錯。 Share of target time within ±25 ¢. The start of each note is skipped (30% of its length, 0.12–0.3 s, for scoops and consonants) and each deviation is replaced by the median of ±0.1 s (0.2 s in total) within the same note, so short glitches from breaths and consonants are not counted as errors.</div>'
  +'<table><tr><td>嚴格（±10 ¢ 內） Strict</td><td>'+pct(strict)+'%</td></tr><tr><td>有唱到 Voiced</td><td>'+pct(vc)+'%</td></tr><tr><td>有唱出聲的部分唱準 Accuracy when voiced</td><td>'+(accV==null?'—':pct(accV)+'%')+'</td></tr><tr><td>平均偏差 Mean deviation</td><td>'+sg(mean)+' ¢</td></tr><tr><td>穩定度（80% 的時間在內） Steadiness (80% of the time within)</td><td>'+(st.p80==null?'—':'±'+Math.round(st.p80)+' ¢')+'</td></tr><tr><td>評分的目標音時間 Target time</td><td>'+st.tgt.toFixed(1)+' s</td></tr></table>'
  +(weak.length?'<div class="note">最需要加強的音 Weakest notes：'+weak.map(p=>nn(p.m)+'（'+fmt1(p.s0)+'）'+pct(p.acc)+'%').join('、')+'</div>':'')+'<button id="dlrec" type="button">⬇ 下載記錄 Download record (CSV)</button>'
  +(sug?'<div class="note" style="color:var(--gold);font-weight:600;margin-top:10px">延遲建議 Latency hint：你的聲音比目前的設定（'+sug.lat0+' ms）'+(sug.best>sug.lat0?'再晚':'再早')+'約 '+Math.abs(sug.best-sug.lat0)+' ms。把延遲補償設為 '+sug.best+' ms，畫面上你的線會和目標貼合'+(sug.a1-sug.a0>=0.01?'，唱準率約可從 '+pct(sug.a0)+'% 提高到 '+pct(sug.a1)+'%':'')+'。 Your voice is about '+Math.abs(sug.best-sug.lat0)+' ms '+(sug.best>sug.lat0?'later':'earlier')+' than the current setting ('+sug.lat0+' ms); setting '+sug.best+' ms lines your trace up with the target'+(sug.a1-sug.a0>=0.01?' and raises the accuracy from about '+pct(sug.a0)+'% to '+pct(sug.a1)+'%':'')+'.<br><button id="applylat" type="button">套用 '+sug.best+' ms Apply</button></div>':'')+'</div>';
- try{vlChart(box,r,st)}catch(e){}
+ vlRebuild(box,r,st,v);
  S.lastRec={r,st,acc,accV,strict,vc,mean,sd};$('dlrec').onclick=downloadRec;const ab=$('applylat');if(ab)ab.onclick=()=>{S.latMs=sug.best;latUI();ab.textContent='已套用 Applied ✓ '+sug.best+' ms'}}
 function downloadRec(){const x=S.lastRec;if(!x)return;const r=x.r,st=x.st,q=v=>'"'+String(v).replace(/"/g,'""')+'"',L=[],p2=n=>String(n).padStart(2,'0'),d=r.when,day=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),stamp=day.replace(/-/g,'')+'-'+p2(d.getHours())+p2(d.getMinutes());
  L.push('項目 Item,值 Value');
@@ -1674,7 +1716,7 @@ function downloadRec(){const x=S.lastRec;if(!x)return;const r=x.r,st=x.st,q=v=>'
  L.push('','取樣 Samples','時間 Time (s),曲中位置（已扣延遲）Score position, latency-corrected (s),目標音 Target note,目標頻率 Target (Hz),你的頻率 Sung (Hz),偏差 Deviation (¢),平滑後偏差 Smoothed deviation (¢),計入評分 Counted (1/0),輸入音量 Input level (RMS),畫面位置 Display position (s)');
  r.rows.forEach((a,i)=>{const sm=st.sm[i];L.push([a[0],a[1],a[2]===''?'':q(a[2]),a[3],a[4],a[5],sm==null?'':+sm.toFixed(1),st.counted[i]?1:0,a[7],a[8]].join(','))});
  const blob=new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=('跟唱記錄_'+(r.part||'part')+'_'+stamp+'.csv').replace(/[\\/:*?"<>|]/g,'_');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),15000)}
-function stop(){clearInterval(S.timer);S.loopMode=false;S.oscs.forEach(o=>{try{o.stop()}catch(e){}});S.oscs=[];S.live={};S.playing=false;$('play').textContent='▶ 播放 Play';$('play').classList.remove('on')}
+function stop(){vlEnd();clearInterval(S.timer);S.loopMode=false;S.oscs.forEach(o=>{try{o.stop()}catch(e){}});S.oscs=[];S.live={};S.playing=false;$('play').textContent='▶ 播放 Play';$('play').classList.remove('on')}
 const fmt1=s=>{const m=Math.floor(s/60);return m+':'+(s-m*60).toFixed(1).padStart(4,'0')};
 const loopOK=()=>S.loop&&S.A!=null&&S.B!=null&&S.B-S.A>=0.2;
 const curPos=()=>S.playing?playPos():+$('pos').value;
@@ -1697,7 +1739,7 @@ function topUp(){if(!S.playing||!S.loopMode)return;const c=S.ctx;let k=0;while(S
 $('play').onclick=async()=>{if(S.playing){stop();finalizeRec();return}if(S.starting||!S.tracks.length)return;stopPitch();
  S.starting=true;$('play').disabled=true;const pt=$('play').textContent;if(!audioReady())$('play').textContent='⏳ 處理音檔中…';try{for(let k=0;k<3&&!audioReady();k++)await ensureAudio()}finally{S.starting=false;$('play').disabled=false;$('play').textContent=pt}
  if(S.playing)return;
- if(!S.rec)$('result').innerHTML='';
+ if(!S.rec){vlCancel();$('result').innerHTML='';}
  const c=ac();S.sp=P().tempo;S.shift=SM+CT/100;S.trace=[];S.lastPos=0;S.tracks.forEach(t=>t.notes.forEach(n=>{delete n.stat}));S.lastDone=null;S.curNote=null;S.X=startX();$('pos').value=S.X;const cbn=Math.max(1,Math.min(12,Math.round(+$('cibeats').value)||4)),ciN=($('ci').checked&&!window.__noCI)?cbn:0;window.__noCI=false;const civ=+$('cibpm').value,ciB=60/(civ>0?civ:90),t0=c.currentTime+0.3,tS=t0+ciN*ciB;S.tStart=tS;if(ciN)for(let i=0;i<ciN;i++){const ct=t0+i*ciB,co=c.createOscillator(),cg=c.createGain();co.type='sine';co.frequency.value=(i===0||(window.__ciComp&&i%3===0))?1760:1320;cg.gain.setValueAtTime(0.0001,ct);cg.gain.linearRampToValueAtTime(0.35,ct+0.004);cg.gain.exponentialRampToValueAtTime(0.0001,ct+0.08);co.connect(cg);cg.connect(c.destination);co.start(ct);co.stop(ct+0.1);co.onended=()=>{co._d=1};S.oscs.push(co)}
  const m=c.createGain(),lim=c.createDynamicsCompressor();lim.threshold.value=-6;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.003;lim.release.value=0.15;
  m.gain.setValueAtTime(0,tS-0.1);m.gain.linearRampToValueAtTime(0.9/Math.max(1,Math.sqrt(S.tracks.length)),tS);m.connect(lim);lim.connect(c.destination);
@@ -1705,7 +1747,7 @@ $('play').onclick=async()=>{if(S.playing){stop();finalizeRec();return}if(S.start
  S.loopMode=loopOK();S.playing=true;modeInfo();
  if(S.loopMode){S.A0=S.A;S.B0=S.B;S.D=(S.B0-S.A0)/S.sp;S.d0=(S.B0-S.X)/S.sp;sched(S.X,S.B0,tS);S.nextAt=tS+S.d0;topUp();S.timer=setInterval(topUp,200)}
  else sched(S.X,Infinity,tS);
- $('play').textContent='■ 停止 Stop';$('play').classList.add('on')};
+ vlBegin();$('play').textContent='■ 停止 Stop';$('play').classList.add('on')};
 function loopInfo(){$('abt').textContent='A：'+(S.A==null?'—':fmt1(S.A))+'　B：'+(S.B==null?'—':fmt1(S.B))+'　'+(S.loop?(loopOK()?'🔁 反覆中 Looping':'⚠ 請設定 A 與 B Set A and B'):'');$('lp').classList.toggle('on',S.loop)}
 function changed(){loopInfo();startInfo();clearTimeout(S.rt);if(S.playing)S.rt=setTimeout(()=>{if(S.playing&&(S.loopMode||loopOK())){const p=curPos();stop();$('pos').value=p;info();window.__noCI=true;$('play').click()}},300)}
 const r1=x=>Math.round(x*10)/10,cl=x=>Math.min(S.total,Math.max(0,r1(x)));
@@ -1718,9 +1760,9 @@ hold($('bD'),()=>{if(S.B!=null&&(S.A==null||S.B-S.A>0.3)){S.B=cl(S.B-0.1);change
 
 
 $('mic').onclick=async()=>{
- if(S.micOn){S.ms.getTracks().forEach(t=>t.stop());S.micOn=false;S.f0=-1;$('mic').classList.remove('on');return}
+ if(S.micOn){vlEnd();if(S.vlSrc)S.vlSrc.disconnect();if(S.vlNode)S.vlNode.disconnect();S.vlSrc=null;S.vlNode=null;S.ms.getTracks().forEach(t=>t.stop());S.micOn=false;S.f0=-1;$('mic').classList.remove('on');return}
  try{const c=ac();S.ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
-  S.an=c.createAnalyser();S.an.fftSize=4096;S.an.smoothingTimeConstant=0.6;c.createMediaStreamSource(S.ms).connect(S.an);S.micOn=true;$('mic').classList.add('on')}
+  S.an=c.createAnalyser();S.an.fftSize=4096;S.an.smoothingTimeConstant=0.6;const src=c.createMediaStreamSource(S.ms);src.connect(S.an);S.vlSrc=src;S.micOn=true;$('mic').classList.add('on');vlAttach(c,src)}
  catch(e){alert('無法開啟麥克風：需要 https 網址，並允許麥克風權限。 Mic unavailable: needs https and microphone permission.')}};
 function yin(buf,sr){const N=1024,mx=Math.floor(sr/80),mn=Math.floor(sr/1000),o=Math.max(0,buf.length-(N+mx+2));
  let rms=0;for(let i=buf.length-N;i<buf.length;i++)rms+=buf[i]*buf[i];S.lvl=Math.sqrt(rms/N);if(S.lvl<0.004)return -1;
