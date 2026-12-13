@@ -40,13 +40,16 @@ details.blk summary{font-size:15px;font-weight:600;cursor:pointer}
 window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener('unhandledrejection',function(ev){show((ev.reason&&ev.reason.message)||ev.reason)})})();</script>
 <main>
 <h1>MIDI 跟唱音準練習 <span style="font-weight:400">/ Sing-Along Pitch Trainer</span></h1>
-<p class="sub">v1.9a-vl17c 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
+<p class="sub">v1.9a-vl17e 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
 <section><label class="drop" id="drop" for="fi">點擊選取 MIDI 檔（.mid / .midi，可多選）<br><small>一個檔含全部聲部，或每個聲部一個檔，都可以。Tap to choose MIDI files: one file with all parts, or one file per part.</small><input type="file" id="fi" multiple><span class="pill">選擇 MIDI 檔 Choose MIDI</span></label><label class="drop" id="drop2" for="fi2" style="margin-top:8px">匯入單聲部音檔（mp3 / wav / m4a…）<br><small>只適合「單一聲部、沒有伴奏」的錄音，會自動偵測音高當作目標音；多聲部混音的偵測不可靠。 Single-part recordings only (no accompaniment): pitch is detected automatically as the target. Unreliable for polyphonic mixes.</small><span class="audPickControl"><span class="pill" aria-hidden="true">選擇音檔 Choose audio</span><input type="file" id="fi2" aria-label="選擇音檔 Choose audio" multiple accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba,.wma,audio/*"></span></label>
 <div class="note" id="audImportStatus" role="status" aria-live="polite" style="overflow-wrap:anywhere;margin:5px 0">匯入功能載入中 / Loading audio import</div>
 <noscript><div class="note">請啟用 JavaScript 才能匯入音檔 / Enable JavaScript to import audio.</div></noscript>
-<script>(function(){var input=document.getElementById('fi2'),status=document.getElementById('audImportStatus');var timer;var picker={ready:false,busy:false,clear:function(){clearTimeout(timer)},show:function(text,warn){status.textContent=text;status.style.color=warn?'#FFB84D':'';}};window.__audioPicker=picker;
-input.addEventListener('click',function(e){if(!picker.ready||picker.busy){e.preventDefault();picker.show(picker.ready?'正在匯入音檔 / Import already running':'音檔功能尚未就緒 / Audio import not ready',true);return;}picker.clear();picker.show('請選擇已下載的音檔 / Choose an audio file from Files');timer=setTimeout(function(){picker.show('尚未收到音檔；請確認檔案已存到本機 / No file received: check that it is saved locally',true);},14000);});
-input.addEventListener('cancel',function(){picker.clear();picker.show('未選擇音檔 / No audio file selected');});})();</script>
+<script>(function(){var input=document.getElementById('fi2'),status=document.getElementById('audImportStatus'),drop=document.getElementById('drop2');var timer;var queue=[];var picker={ready:false,busy:false,failed:false,clear:function(){clearTimeout(timer)},show:function(text,warn){status.textContent=text;status.style.color=warn?'#FFB84D':'';},receive:function(files){if(picker.failed)return;if(!files.length){picker.show('未收到音檔 / No audio file received',true);return;}if(picker.ready){picker.onFiles(files);return;}queue.push(files);picker.show('已收到音檔，等候頁面就緒 / File selected; waiting for the page');},bind:function(fn){picker.ready=true;picker.onFiles=fn;if(!picker.picking)picker.clear();if(queue.length){var all=[];queue.forEach(function(files){all=all.concat(files)});queue=[];picker.onFiles(all);}else if(!picker.picking&&!picker.cancelled)picker.show('可選擇音檔或拖入這一框 / Choose or drop an audio file here');}};window.__audioPicker=picker;
+input.addEventListener('click',function(e){if(picker.failed||picker.busy){e.preventDefault();picker.show(picker.failed?'音檔功能未能啟動，請重新整理 / Audio import failed to start; reload this page':'正在匯入音檔 / Import already running',true);return;}picker.clear();picker.picking=true;picker.cancelled=false;picker.show('請選擇已下載的音檔 / Choose an audio file from Files');timer=setTimeout(function(){picker.picking=false;picker.show('尚未收到音檔；請確認檔案已存到本機 / No file received: check that it is saved locally',true);},14000);});
+input.addEventListener('change',function(){picker.clear();picker.picking=false;var files=Array.prototype.slice.call(input.files||[]);picker.receive(files);});
+input.addEventListener('cancel',function(){picker.clear();picker.picking=false;picker.cancelled=true;picker.show('未選擇音檔 / No audio file selected');});
+['dragenter','dragover','dragleave','drop'].forEach(function(type){drop.addEventListener(type,function(e){e.preventDefault();drop.classList.toggle('d',type==='dragenter'||type==='dragover');if(type==='drop'){picker.clear();picker.picking=false;picker.receive(Array.prototype.slice.call(e.dataTransfer.files||[]));}});});
+document.addEventListener('DOMContentLoaded',function(){if(!picker.ready){picker.failed=true;picker.clear();queue=[];picker.show('音檔功能未能啟動，請重新整理 / Audio import failed to start; reload this page',true);}});})();</script>
 <label class="drop" id="drop3" for="fi3" style="margin-top:8px">匯入樂譜（.musicxml / .mxl，選填）<br><small>純粹用來「看譜跟唱」，會跟目前播放位置同步捲動；不影響播放或音準偵測，可以不匯入。 Optional sheet music for following along — scrolls in sync with playback. Doesn't affect playback or pitch detection; you can skip this.</small><input type="file" id="fi3" accept=".musicxml,.mxl,.xml"><span class="pill">選擇樂譜檔 Choose score</span></label>
 <div class="row"><button id="fsb1" type="button" hidden>📁 MIDI：記住資料夾 Remember folder</button><button id="fsb2" type="button" hidden>📁 音檔：記住資料夾 Remember folder</button></div>
 <label class="note" style="display:block"><input type="checkbox" id="snap"> 音檔的目標音吸附到最近的半音（匯入前勾選）/ Snap detected targets to semitones (tick before importing)</label>
@@ -1352,6 +1355,7 @@ if (typeof exports === 'object' && typeof module === 'object') {
 	define([], () => SignalsmithStretch);
 }
 
+</script><script>
 (()=>{
 const $=id=>document.getElementById(id);
 const S={tracks:[],nid:1,me:null,bpm0:0,ctx:null,an:null,ms:null,playing:false,tStart:0,X:0,sp:1,shift:0,oscs:[],live:{},trace:[],total:0,micOn:false,f0:-1};
@@ -1543,11 +1547,8 @@ if(window.showOpenFilePicker){$('fsb1').hidden=false;$('fsb2').hidden=false;
  $('fsb1').onclick=()=>pick('tcmc-singalong','MIDI',{'audio/midi':['.mid','.midi']},'fi');
  $('fsb2').onclick=()=>pick('tcmc-singalong-audio','Audio',{'audio/*':['.mp3','.wav','.m4a','.aac','.flac','.ogg','.oga','.opus','.aif','.aiff','.mp4','.webm','.weba','.wma']},'fi2')}
 $('fi').onchange=e=>{route([...e.target.files]);e.target.value=''};const audioPicker=window.__audioPicker;
-$('fi2').onchange=async e=>{const input=e.target,files=Array.from(input.files||[]);audioPicker.clear();if(audioPicker.busy)return;if(!files.length){importStatus('未收到音檔 / No audio file received',true);return;}audioPicker.busy=true;try{await route(files);}catch(err){console.error(err);importStatus('匯入未完成，請重新選取檔案 / Import could not finish: please select the file again',true);}finally{input.value='';audioPicker.busy=false;}};
-['drop','drop2'].forEach(id=>{['dragenter','dragover'].forEach(v=>$(id).addEventListener(v,e=>{e.preventDefault();$(id).classList.add('d')}));
- ['dragleave','drop'].forEach(v=>$(id).addEventListener(v,e=>{e.preventDefault();$(id).classList.remove('d')}));
- $(id).addEventListener('drop',e=>{if(id==='drop2')audioPicker.clear();route([...e.dataTransfer.files])})});
-audioPicker.ready=true;importStatus('可選擇音檔或拖入這一框 / Choose or drop an audio file here');
+async function routeAudioPicker(files){if(audioPicker.busy)return;audioPicker.busy=true;try{await route(files);}catch(err){console.error(err);importStatus('匯入未完成，請重新選取檔案 / Import could not finish: please select the file again',true);}finally{$('fi2').value='';audioPicker.busy=false;}}
+['dragenter','dragover','dragleave','drop'].forEach(type=>$('drop').addEventListener(type,e=>{e.preventDefault();$('drop').classList.toggle('d',type==='dragenter'||type==='dragover');if(type==='drop')route([...e.dataTransfer.files]);}));
 
 const startNote=()=>{const me=S.tracks.find(t=>t.id===S.me);if(!me)return null;const X=startX();return me.notes.find(n=>n.s1>X)||null};
 function startInfo(){const n=startNote(),b=$('pitch');b.disabled=!n;if(!n){$('pnote').textContent='';return}
@@ -2170,6 +2171,6 @@ function frame(){requestAnimationFrame(frame);const c=S.ctx;let pos=+$('pos').va
   window.addEventListener('resize', ()=>{ if(osmd && $('scorePart').value!=='') showPart($('scorePart').value); });
 })();
 
-try{const v=localStorage.getItem('tcmc-sing-ci');if(v!==null)$('ci').checked=v==='1'}catch(e){}$('ci').onchange=()=>{try{localStorage.setItem('tcmc-sing-ci',$('ci').checked?'1':'0')}catch(e){}};latUI();loopInfo();info();frame();
+try{const v=localStorage.getItem('tcmc-sing-ci');if(v!==null)$('ci').checked=v==='1'}catch(e){}$('ci').onchange=()=>{try{localStorage.setItem('tcmc-sing-ci',$('ci').checked?'1':'0')}catch(e){}};latUI();loopInfo();info();frame();audioPicker.bind(routeAudioPicker);
 })();
 </script><script>window.__ciBase=90;window.__ciAuto=true;(function(){var ci=document.getElementById('cibpm');ci.addEventListener('input',function(){window.__ciAuto=false});setInterval(function(){try{if(!window.__ciAuto||document.activeElement===ci)return;var p=+document.getElementById('b1').value;if(!(p>0))return;ci.value=(Math.round(window.__ciBase*p)/100).toFixed(1)}catch(x){}},200)})()</script><script>window.__ciComp=false;window.__ciBeatAuto=true;window.__setCiTS=function(n,d){window.__ciTSd=d;if(!window.__ciBeatAuto||!(n>0))return;var c=(d===8&&n>=6&&n%3===0);window.__ciComp=c;document.getElementById('cibeats').value=n};document.getElementById('cibeats').addEventListener('input',function(){window.__ciBeatAuto=false;var v=+this.value;window.__ciComp=(v>=6&&v%3===0)})</script></body></html>
