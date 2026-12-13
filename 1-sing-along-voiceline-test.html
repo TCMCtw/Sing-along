@@ -40,7 +40,7 @@ details.blk summary{font-size:15px;font-weight:600;cursor:pointer}
 window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener('unhandledrejection',function(ev){show((ev.reason&&ev.reason.message)||ev.reason)})})();</script>
 <main>
 <h1>MIDI 跟唱音準練習 <span style="font-weight:400">/ Sing-Along Pitch Trainer</span></h1>
-<p class="sub">v1.9a-vl17e 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
+<p class="sub">v1.9a-vl17f 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
 <section><label class="drop" id="drop" for="fi">點擊選取 MIDI 檔（.mid / .midi，可多選）<br><small>一個檔含全部聲部，或每個聲部一個檔，都可以。Tap to choose MIDI files: one file with all parts, or one file per part.</small><input type="file" id="fi" multiple><span class="pill">選擇 MIDI 檔 Choose MIDI</span></label><label class="drop" id="drop2" for="fi2" style="margin-top:8px">匯入單聲部音檔（mp3 / wav / m4a…）<br><small>只適合「單一聲部、沒有伴奏」的錄音，會自動偵測音高當作目標音；多聲部混音的偵測不可靠。 Single-part recordings only (no accompaniment): pitch is detected automatically as the target. Unreliable for polyphonic mixes.</small><span class="audPickControl"><span class="pill" aria-hidden="true">選擇音檔 Choose audio</span><input type="file" id="fi2" aria-label="選擇音檔 Choose audio" multiple accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba,.wma,audio/*"></span></label>
 <div class="note" id="audImportStatus" role="status" aria-live="polite" style="overflow-wrap:anywhere;margin:5px 0">匯入功能載入中 / Loading audio import</div>
 <noscript><div class="note">請啟用 JavaScript 才能匯入音檔 / Enable JavaScript to import audio.</div></noscript>
@@ -1364,7 +1364,7 @@ const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+' 分 '+String
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 S.latMs=100;try{const v=localStorage.getItem('tcmc-sing-lat');if(v!==null&&isFinite(+v))S.latMs=Math.max(-100,Math.min(500,+v))}catch(e){}
 let SM=0,CT=0;
-const ac=()=>{if(!S.ctx)S.ctx=new(window.AudioContext||window.webkitAudioContext)();if(S.ctx.state==='suspended')S.ctx.resume();return S.ctx};
+const ac=(resume=true)=>{if(!S.ctx)S.ctx=new(window.AudioContext||window.webkitAudioContext)();if(resume&&S.ctx.state==='suspended')S.ctx.resume();return S.ctx};
 
 function parseMidi(buf){
  const d=new DataView(buf);let p=0;
@@ -1785,7 +1785,7 @@ function downloadRec(){const x=S.lastRec;if(!x)return;const r=x.r,st=x.st,q=v=>'
  L.push('','取樣 Samples','時間 Time (s),曲中位置（已扣延遲）Score position, latency-corrected (s),目標音 Target note,目標頻率 Target (Hz),你的頻率 Sung (Hz),偏差 Deviation (¢),平滑後偏差 Smoothed deviation (¢),計入評分 Counted (1/0),輸入音量 Input level (RMS),畫面位置 Display position (s)');
  r.rows.forEach((a,i)=>{const sm=st.sm[i];L.push([a[0],a[1],a[2]===''?'':q(a[2]),a[3],a[4],a[5],sm==null?'':+sm.toFixed(1),st.counted[i]?1:0,a[7],a[8]].join(','))});
  const blob=new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=('跟唱記錄_'+(r.part||'part')+'_'+stamp+'.csv').replace(/[\\/:*?"<>|]/g,'_');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),15000)}
-function stop(){vlEnd();clearInterval(S.timer);S.loopMode=false;S.oscs.forEach(o=>{try{o.stop()}catch(e){}});S.oscs=[];S.live={};S.playing=false;$('play').textContent='▶ 播放 Play';$('play').classList.remove('on')}
+function stop(){if(S.starting)cancelPlaybackStart();vlEnd();clearInterval(S.timer);S.loopMode=false;S.oscs.forEach(o=>{try{o.stop()}catch(e){}});S.oscs=[];S.live={};S.playing=false;$('play').textContent='▶ 播放 Play';$('play').classList.remove('on')}
 const fmt1=s=>{const m=Math.floor(s/60);return m+':'+(s-m*60).toFixed(1).padStart(4,'0')};
 const loopOK=()=>S.loop&&S.A!=null&&S.B!=null&&S.B-S.A>=0.2;
 const curPos=()=>S.playing?playPos():+$('pos').value;
@@ -1805,11 +1805,24 @@ function sched(from,to,at){const c=S.ctx;S.tracks.forEach(t=>{const o=S.live[t.i
   env.gain.setValueAtTime(0,st);env.gain.linearRampToValueAtTime(0.25,st+0.02);env.gain.setValueAtTime(0.25,en-0.04);env.gain.linearRampToValueAtTime(0,en);
   osc.connect(env);env.connect(o.g);osc.start(st);osc.stop(en+0.05);osc.onended=()=>{osc._d=1};S.oscs.push(osc)})})}
 function topUp(){if(!S.playing||!S.loopMode)return;const c=S.ctx;let k=0;while(S.nextAt<c.currentTime+6&&k++<30){sched(S.A0,S.B0,S.nextAt);S.nextAt+=S.D}S.oscs=S.oscs.filter(o=>!o._d)}
-$('play').onclick=async()=>{if(S.playing){stop();finalizeRec();return}if(S.starting||!S.tracks.length)return;stopPitch();
- S.starting=true;$('play').disabled=true;const pt=$('play').textContent;if(!audioReady())$('play').textContent='⏳ 處理音檔中…';try{for(let k=0;k<3&&!audioReady();k++)await ensureAudio()}finally{S.starting=false;$('play').disabled=false;$('play').textContent=pt}
- if(S.playing)return;
+let playbackStartSeq=0;
+const playbackLabel=()=>'▶ 播放 Play';
+function cancelPlaybackStart(){playbackStartSeq++;S.starting=false;$('play').disabled=false;$('play').textContent=playbackLabel();}
+async function waitPlaybackAudio(c,seq){
+ const wait=new Promise((ok,bad)=>{let tm;const resume=c.state==='running'?Promise.resolve():c.resume();const done=(err)=>{clearTimeout(tm);err?bad(err):ok()};tm=setTimeout(()=>done(new Error('Audio resume timed out')),3500);Promise.resolve(resume).then(()=>done(),done);});
+ await wait;if(seq!==playbackStartSeq)return false;
+ const t=c.currentTime,deadline=performance.now()+800;
+ while(seq===playbackStartSeq&&performance.now()<deadline){if(c.state==='running'&&c.currentTime>t)return true;await new Promise(r=>setTimeout(r,12));}
+ if(seq!==playbackStartSeq)return false;throw new Error('Audio clock did not start');
+}
+$('play').onclick=async()=>{if(S.playing){stop();finalizeRec();return}if(S.starting){cancelPlaybackStart();return}if(!S.tracks.length)return;stopPitch();
+ const seq=++playbackStartSeq;S.starting=true;$('play').textContent='⏳ 準備播放（再按可取消） / Starting (tap to cancel)';let c;
+ try{c=ac(false);if(!await waitPlaybackAudio(c,seq))return;for(let k=0;k<3&&!audioReady()&&seq===playbackStartSeq;k++)await ensureAudio();if(seq!==playbackStartSeq)return;if(c.state!=='running'&&!await waitPlaybackAudio(c,seq))return;}
+ catch(e){if(seq===playbackStartSeq){$('astat').textContent='播放音訊尚未就緒，請再按播放 / Audio is not ready; press Play again';console.warn(e);}return;}
+ finally{if(seq===playbackStartSeq){S.starting=false;$('play').textContent=playbackLabel();}}
+ if(seq!==playbackStartSeq||S.playing)return;
  if(!S.rec){vlCancel();$('result').innerHTML='';S.vlKeep=$('vlSaveWav').checked;$('vlSaveWav').checked=false;}
- const c=ac();S.sp=P().tempo;S.shift=SM+CT/100;S.trace=[];vlLiveAnchor={};S.lastPos=0;S.tracks.forEach(t=>t.notes.forEach(n=>{delete n.stat}));S.lastDone=null;S.curNote=null;S.X=startX();$('pos').value=S.X;const cbn=Math.max(1,Math.min(12,Math.round(+$('cibeats').value)||4)),ciN=($('ci').checked&&!window.__noCI)?cbn:0;window.__noCI=false;const civ=+$('cibpm').value,ciB=60/(civ>0?civ:90),t0=c.currentTime+0.3,tS=t0+ciN*ciB;S.tStart=tS;if(ciN)for(let i=0;i<ciN;i++){const ct=t0+i*ciB,co=c.createOscillator(),cg=c.createGain();co.type='sine';co.frequency.value=(i===0||(window.__ciComp&&i%3===0))?1760:1320;cg.gain.setValueAtTime(0.0001,ct);cg.gain.linearRampToValueAtTime(0.35,ct+0.004);cg.gain.exponentialRampToValueAtTime(0.0001,ct+0.08);co.connect(cg);cg.connect(c.destination);co.start(ct);co.stop(ct+0.1);co.onended=()=>{co._d=1};S.oscs.push(co)}
+ S.sp=P().tempo;S.shift=SM+CT/100;S.trace=[];vlLiveAnchor={};S.lastPos=0;S.tracks.forEach(t=>t.notes.forEach(n=>{delete n.stat}));S.lastDone=null;S.curNote=null;S.X=startX();$('pos').value=S.X;const cbn=Math.max(1,Math.min(12,Math.round(+$('cibeats').value)||4)),ciN=($('ci').checked&&!window.__noCI)?cbn:0;window.__noCI=false;const civ=+$('cibpm').value,ciB=60/(civ>0?civ:90),t0=c.currentTime+0.3,tS=t0+ciN*ciB;S.tStart=tS;if(ciN)for(let i=0;i<ciN;i++){const ct=t0+i*ciB,co=c.createOscillator(),cg=c.createGain();co.type='sine';co.frequency.value=(i===0||(window.__ciComp&&i%3===0))?1760:1320;cg.gain.setValueAtTime(0.0001,ct);cg.gain.linearRampToValueAtTime(0.35,ct+0.004);cg.gain.exponentialRampToValueAtTime(0.0001,ct+0.08);co.connect(cg);cg.connect(c.destination);co.start(ct);co.stop(ct+0.1);co.onended=()=>{co._d=1};S.oscs.push(co)}
  const m=c.createGain(),lim=c.createDynamicsCompressor();lim.threshold.value=-6;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.003;lim.release.value=0.15;
  m.gain.setValueAtTime(0,tS-0.1);m.gain.linearRampToValueAtTime(0.9/Math.max(1,Math.sqrt(S.tracks.length)),tS);m.connect(lim);lim.connect(c.destination);
  S.tracks.forEach(t=>{const g=c.createGain(),pn=c.createStereoPanner();g.gain.value=eff(t);pn.pan.value=t.pan;g.connect(pn);pn.connect(m);S.live[t.id]={g,pn}});
