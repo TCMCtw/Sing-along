@@ -32,15 +32,21 @@ button.ic{width:38px;height:38px;padding:0;border-radius:50%;font-size:20px;line
 .sl input[type=range]{flex:1;min-width:0;height:34px;accent-color:var(--teal)}
 .sl button{width:44px;height:44px;padding:0;border-radius:50%;font-size:24px;line-height:1;border:0;background:#2b2b30;color:var(--ink);touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 details.blk summary{font-size:15px;font-weight:600;cursor:pointer}
+
+.audPickControl{position:relative;display:inline-block;margin-top:10px;touch-action:manipulation}.audPickControl .pill{margin-top:0;pointer-events:none}.audPickControl:focus-within .pill{outline:2px solid var(--teal);outline-offset:3px}#fi2{inset:0;width:100%;height:100%;margin:0;clip:auto;pointer-events:auto;cursor:pointer;z-index:1}
 </style></head><body>
 <div id="errbar" style="display:none;position:sticky;top:0;z-index:9;background:#5a1d1d;color:#fff;padding:8px 12px;font-size:13px"></div>
 <script>(function(){function show(t){var e=document.getElementById('errbar');if(e){e.style.display='block';e.textContent='⚠ 程式錯誤 Script error：'+t+'（請把這行文字告訴開發者 please report this line）'}}
 window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener('unhandledrejection',function(ev){show((ev.reason&&ev.reason.message)||ev.reason)})})();</script>
 <main>
 <h1>MIDI 跟唱音準練習 <span style="font-weight:400">/ Sing-Along Pitch Trainer</span></h1>
-<p class="sub">v1.9a-vl17b 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
-<section><label class="drop" id="drop" for="fi">點擊選取 MIDI 檔（.mid / .midi，可多選）<br><small>一個檔含全部聲部，或每個聲部一個檔，都可以。Tap to choose MIDI files: one file with all parts, or one file per part.</small><input type="file" id="fi" multiple><span class="pill">選擇 MIDI 檔 Choose MIDI</span></label><label class="drop" id="drop2" for="fi2" style="margin-top:8px">匯入單聲部音檔（mp3 / wav / m4a…）<br><small>只適合「單一聲部、沒有伴奏」的錄音，會自動偵測音高當作目標音；多聲部混音的偵測不可靠。 Single-part recordings only (no accompaniment): pitch is detected automatically as the target. Unreliable for polyphonic mixes.</small><input type="file" id="fi2" multiple accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba,.wma,audio/*"><span class="pill">選擇音檔 Choose audio</span></label>
-<div class="note" id="audImportStatus" role="status" aria-live="polite" style="overflow-wrap:anywhere;margin:5px 0"></div>
+<p class="sub">v1.9a-vl17c 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
+<section><label class="drop" id="drop" for="fi">點擊選取 MIDI 檔（.mid / .midi，可多選）<br><small>一個檔含全部聲部，或每個聲部一個檔，都可以。Tap to choose MIDI files: one file with all parts, or one file per part.</small><input type="file" id="fi" multiple><span class="pill">選擇 MIDI 檔 Choose MIDI</span></label><label class="drop" id="drop2" for="fi2" style="margin-top:8px">匯入單聲部音檔（mp3 / wav / m4a…）<br><small>只適合「單一聲部、沒有伴奏」的錄音，會自動偵測音高當作目標音；多聲部混音的偵測不可靠。 Single-part recordings only (no accompaniment): pitch is detected automatically as the target. Unreliable for polyphonic mixes.</small><span class="audPickControl"><span class="pill" aria-hidden="true">選擇音檔 Choose audio</span><input type="file" id="fi2" aria-label="選擇音檔 Choose audio" multiple accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba,.wma,audio/*"></span></label>
+<div class="note" id="audImportStatus" role="status" aria-live="polite" style="overflow-wrap:anywhere;margin:5px 0">匯入功能載入中 / Loading audio import</div>
+<noscript><div class="note">請啟用 JavaScript 才能匯入音檔 / Enable JavaScript to import audio.</div></noscript>
+<script>(function(){var input=document.getElementById('fi2'),status=document.getElementById('audImportStatus');var timer;var picker={ready:false,busy:false,clear:function(){clearTimeout(timer)},show:function(text,warn){status.textContent=text;status.style.color=warn?'#FFB84D':'';}};window.__audioPicker=picker;
+input.addEventListener('click',function(e){if(!picker.ready||picker.busy){e.preventDefault();picker.show(picker.ready?'正在匯入音檔 / Import already running':'音檔功能尚未就緒 / Audio import not ready',true);return;}picker.clear();picker.show('請選擇已下載的音檔 / Choose an audio file from Files');timer=setTimeout(function(){picker.show('尚未收到音檔；請確認檔案已存到本機 / No file received: check that it is saved locally',true);},14000);});
+input.addEventListener('cancel',function(){picker.clear();picker.show('未選擇音檔 / No audio file selected');});})();</script>
 <label class="drop" id="drop3" for="fi3" style="margin-top:8px">匯入樂譜（.musicxml / .mxl，選填）<br><small>純粹用來「看譜跟唱」，會跟目前播放位置同步捲動；不影響播放或音準偵測，可以不匯入。 Optional sheet music for following along — scrolls in sync with playback. Doesn't affect playback or pitch detection; you can skip this.</small><input type="file" id="fi3" accept=".musicxml,.mxl,.xml"><span class="pill">選擇樂譜檔 Choose score</span></label>
 <div class="row"><button id="fsb1" type="button" hidden>📁 MIDI：記住資料夾 Remember folder</button><button id="fsb2" type="button" hidden>📁 音檔：記住資料夾 Remember folder</button></div>
 <label class="note" style="display:block"><input type="checkbox" id="snap"> 音檔的目標音吸附到最近的半音（匯入前勾選）/ Snap detected targets to semitones (tick before importing)</label>
@@ -1536,13 +1542,12 @@ const pick=async(id,desc,acc,inp)=>{
 if(window.showOpenFilePicker){$('fsb1').hidden=false;$('fsb2').hidden=false;
  $('fsb1').onclick=()=>pick('tcmc-singalong','MIDI',{'audio/midi':['.mid','.midi']},'fi');
  $('fsb2').onclick=()=>pick('tcmc-singalong-audio','Audio',{'audio/*':['.mp3','.wav','.m4a','.aac','.flac','.ogg','.oga','.opus','.aif','.aiff','.mp4','.webm','.weba','.wma']},'fi2')}
-$('fi').onchange=e=>{route([...e.target.files]);e.target.value=''};let audPick=0,audBusy=false;
-$('drop2').addEventListener('click',e=>{if(audBusy){e.preventDefault();return;}$('fi2').value='';const n=++audPick;importStatus('請選擇已下載的音檔 / Choose an audio file from Files');setTimeout(()=>{if(n===audPick)importStatus('尚未收到音檔；若已選擇，請先存到這台裝置再選 / No file received: save locally and try again',true);},14000);});
-$('fi2').addEventListener('cancel',()=>{audPick++;importStatus('未選擇音檔 No audio file selected');});
-$('fi2').onchange=async e=>{const input=e.target,files=[...input.files];audPick++;if(audBusy){input.value='';return;}if(!files.length){importStatus('未收到音檔 No audio file received',true);return;}audBusy=true;try{await route(files);}catch(err){console.error(err);importStatus('匯入未完成，請重新選取檔案 / Import could not finish: please select the file again',true);}finally{input.value='';audBusy=false;}};
+$('fi').onchange=e=>{route([...e.target.files]);e.target.value=''};const audioPicker=window.__audioPicker;
+$('fi2').onchange=async e=>{const input=e.target,files=Array.from(input.files||[]);audioPicker.clear();if(audioPicker.busy)return;if(!files.length){importStatus('未收到音檔 / No audio file received',true);return;}audioPicker.busy=true;try{await route(files);}catch(err){console.error(err);importStatus('匯入未完成，請重新選取檔案 / Import could not finish: please select the file again',true);}finally{input.value='';audioPicker.busy=false;}};
 ['drop','drop2'].forEach(id=>{['dragenter','dragover'].forEach(v=>$(id).addEventListener(v,e=>{e.preventDefault();$(id).classList.add('d')}));
  ['dragleave','drop'].forEach(v=>$(id).addEventListener(v,e=>{e.preventDefault();$(id).classList.remove('d')}));
- $(id).addEventListener('drop',e=>route([...e.dataTransfer.files]))});
+ $(id).addEventListener('drop',e=>{if(id==='drop2')audioPicker.clear();route([...e.dataTransfer.files])})});
+audioPicker.ready=true;importStatus('可選擇音檔或拖入這一框 / Choose or drop an audio file here');
 
 const startNote=()=>{const me=S.tracks.find(t=>t.id===S.me);if(!me)return null;const X=startX();return me.notes.find(n=>n.s1>X)||null};
 function startInfo(){const n=startNote(),b=$('pitch');b.disabled=!n;if(!n){$('pnote').textContent='';return}
