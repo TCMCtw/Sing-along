@@ -38,8 +38,9 @@ details.blk summary{font-size:15px;font-weight:600;cursor:pointer}
 window.onerror=function(m,s,l){show(m+' (line '+l+')')};window.addEventListener('unhandledrejection',function(ev){show((ev.reason&&ev.reason.message)||ev.reason)})})();</script>
 <main>
 <h1>MIDI 跟唱音準練習 <span style="font-weight:400">/ Sing-Along Pitch Trainer</span></h1>
-<p class="sub">v1.9a-vl17a 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
+<p class="sub">v1.9a-vl17b 聲線圖測試版 voice-line test（未上線 not official）· 練唱室 Practice Room · Harmony Ears App 5<br><a href="https://tcmctw.github.io/Sing-along/sing-along-manual-zh.html">📄 中文說明</a> · <a href="https://tcmctw.github.io/Sing-along/sing-along-manual-en.html">📄 EN Manual</a></p>
 <section><label class="drop" id="drop" for="fi">點擊選取 MIDI 檔（.mid / .midi，可多選）<br><small>一個檔含全部聲部，或每個聲部一個檔，都可以。Tap to choose MIDI files: one file with all parts, or one file per part.</small><input type="file" id="fi" multiple><span class="pill">選擇 MIDI 檔 Choose MIDI</span></label><label class="drop" id="drop2" for="fi2" style="margin-top:8px">匯入單聲部音檔（mp3 / wav / m4a…）<br><small>只適合「單一聲部、沒有伴奏」的錄音，會自動偵測音高當作目標音；多聲部混音的偵測不可靠。 Single-part recordings only (no accompaniment): pitch is detected automatically as the target. Unreliable for polyphonic mixes.</small><input type="file" id="fi2" multiple accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,.aif,.aiff,.mp4,.webm,.weba,.wma,audio/*"><span class="pill">選擇音檔 Choose audio</span></label>
+<div class="note" id="audImportStatus" role="status" aria-live="polite" style="overflow-wrap:anywhere;margin:5px 0"></div>
 <label class="drop" id="drop3" for="fi3" style="margin-top:8px">匯入樂譜（.musicxml / .mxl，選填）<br><small>純粹用來「看譜跟唱」，會跟目前播放位置同步捲動；不影響播放或音準偵測，可以不匯入。 Optional sheet music for following along — scrolls in sync with playback. Doesn't affect playback or pitch detection; you can skip this.</small><input type="file" id="fi3" accept=".musicxml,.mxl,.xml"><span class="pill">選擇樂譜檔 Choose score</span></label>
 <div class="row"><button id="fsb1" type="button" hidden>📁 MIDI：記住資料夾 Remember folder</button><button id="fsb2" type="button" hidden>📁 音檔：記住資料夾 Remember folder</button></div>
 <label class="note" style="display:block"><input type="checkbox" id="snap"> 音檔的目標音吸附到最近的半音（匯入前勾選）/ Snap detected targets to semitones (tick before importing)</label>
@@ -1455,21 +1456,34 @@ async function analyze(buf,prog){
   voiced++;contour.push([off+i*ht,v]);
   if(seg&&Math.abs(v-cmed(seg.v))<=0.6){seg.v.push(v);seg.e=i;gap=0}else{flush();seg={s:i,e:i,v:[v]}}}
  flush();return{notes,contour,voiced:nf?voiced/nf:0}}
+// Import stays separate from gesture-gated playback. Always report read/decode failures.
+function importStatus(text,warn=false){const b=$('audImportStatus');b.textContent=text;b.style.color=warn?'#FFB84D':'';}
+function importDeadline(job,ms,code){let timer;return Promise.race([Promise.resolve(job),new Promise((_,bad)=>{timer=setTimeout(()=>bad(Object.assign(new Error(code),{importStage:code})),ms)})]).finally(()=>clearTimeout(timer));}
+function audioFileRead(f){return new Promise((ok,bad)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>bad(r.error||new Error('FileReader'));r.onabort=()=>bad(new Error('FileReader aborted'));r.readAsArrayBuffer(f);});}
+async function audioFileDecode(buffer){
+ const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+ const d=Offline?new Offline(1,1,44100):ac();
+ return new Promise((ok,bad)=>{try{const p=d.decodeAudioData(buffer,ok,bad);if(p&&typeof p.then==='function')p.then(ok,bad);}catch(e){bad(e);}});
+}
 async function addAudio(fl){const bad=[],warn=[];let added=0;const acc=$('accomp').checked;
  for(const f of fl){if(!AUD.test(f.name)&&!/^(audio|video)\//.test(f.type||'')){bad.push(f.name+'（不是音訊檔 not audio）');continue}
-  try{const c=ac();$('fnote').style.color='';$('fnote').textContent='解碼中 Decoding '+f.name+'…';await yieldNow();
-   const buf=await c.decodeAudioData(await f.arrayBuffer());
+  let stage='read';
+  try{$('fnote').style.color='';importStatus('讀取音檔中 Reading audio…');
+   const bytes=await importDeadline(audioFileRead(f),6500,'read');
+   if(!(bytes instanceof ArrayBuffer)||!bytes.byteLength)throw new Error('Empty file');
+   stage='decode';importStatus('解碼中 Decoding audio…');
+   const buf=await importDeadline(audioFileDecode(bytes),8000,'decode');stage='analyze';
    const base={id:S.nid++,name:f.name.replace(/\.[^/.]+$/,''),kind:'audio',buf,orig:true,vol:1,pan:0,mute:false,file:f.name};
-   let r=null;if(!acc)r=await analyze(buf,p=>{$('fnote').textContent='分析音高中 Analyzing pitch '+Math.round(p*100)+'%…'});
+   let r=null;if(!acc)r=await analyze(buf,p=>{importStatus('分析音高中 Analyzing pitch '+Math.round(p*100)+'%…')});
    if(acc||!r.notes.length){S.tracks.push(Object.assign(base,{accomp:true,notes:[],contour:[],voiced:0,lo:60,hi:72}));added++;
     if(!acc)warn.push(f.name+'：偵測不到單一旋律（可能有和聲或伴奏），已改為「伴奏」匯入——可變速、移調、反覆，但不能比對音準。 No single melody found (harmony or accompaniment?); imported as accompaniment: tempo, key and loop work, pitch comparison does not.')}
    else{const ms=r.notes.map(n=>n.m),dur=r.notes.map(n=>n.s1-n.s0).sort((p,q)=>p-q),md=dur[dur.length>>1];
     const w=(r.voiced<0.3||md<0.12)?'偵測結果可能不穩（有聲 '+Math.round(r.voiced*100)+'%、音很碎），可能不是單聲部；不準的話請勾選「只當伴奏」重新匯入。 Detection looks unreliable (maybe not a single part); if so, tick “Accompaniment only” and re-import.':'';
     S.tracks.push(Object.assign(base,{notes:r.notes,contour:r.contour,voiced:r.voiced,warn:w,lo:Math.min(...ms),hi:Math.max(...ms)}));added++;if(w)warn.push(f.name+'：'+w)}}
-  catch(e){console.error(e);bad.push(f.name+'（無法讀取 cannot read）')}}
+  catch(e){console.error(e);bad.push(f.name+'（'+(stage==='read'?'檔案無法讀取，請確認已下載到本機 / File unreadable: save it locally':stage==='decode'?'瀏覽器未能解碼，可試同一段 WAV / Cannot decode: try WAV':'音高分析未完成 / Pitch analysis did not finish')+'）')}}
  {const f=S.tracks.find(x=>!x.accomp);if(S.me==null&&f)S.me=f.id}recalc();render();info();
  $('fnote').style.color=(bad.length||warn.length)?'#FFB84D':'';$('fnote').style.fontWeight=(bad.length||warn.length)?'600':'';
- $('fnote').textContent=(added?'已加入 Added '+added+' 個音檔聲部 audio parts。':'')+(warn.length?' ⚠ '+warn.join(' ⚠ '):'')+(bad.length?' 已略過 Skipped：'+bad.join('、'):'')}
+ $('fnote').textContent=(added?'已加入 Added '+added+' 個音檔聲部 audio parts。':'')+(warn.length?' ⚠ '+warn.join(' ⚠ '):'')+(bad.length?' 已略過 Skipped：'+bad.join('、'):'');importStatus($('fnote').textContent,!!(bad.length||warn.length));}
 const tick=(()=>{if(typeof MessageChannel!=='function')return()=>new Promise(r=>setTimeout(r,0));const c=new MessageChannel();let rs=null;c.port1.onmessage=()=>{const r=rs;rs=null;r&&r()};return()=>new Promise(r=>{rs=r;c.port2.postMessage(0)})})();
 async function stretchST(buf,tempo,pitch,prog){
  if(Math.abs(tempo-1)<1e-6&&Math.abs(pitch-1)<1e-6)return buf;
@@ -1522,7 +1536,10 @@ const pick=async(id,desc,acc,inp)=>{
 if(window.showOpenFilePicker){$('fsb1').hidden=false;$('fsb2').hidden=false;
  $('fsb1').onclick=()=>pick('tcmc-singalong','MIDI',{'audio/midi':['.mid','.midi']},'fi');
  $('fsb2').onclick=()=>pick('tcmc-singalong-audio','Audio',{'audio/*':['.mp3','.wav','.m4a','.aac','.flac','.ogg','.oga','.opus','.aif','.aiff','.mp4','.webm','.weba','.wma']},'fi2')}
-$('fi').onchange=e=>{route([...e.target.files]);e.target.value=''};$('fi2').onchange=e=>{route([...e.target.files]);e.target.value=''};
+$('fi').onchange=e=>{route([...e.target.files]);e.target.value=''};let audPick=0,audBusy=false;
+$('drop2').addEventListener('click',e=>{if(audBusy){e.preventDefault();return;}$('fi2').value='';const n=++audPick;importStatus('請選擇已下載的音檔 / Choose an audio file from Files');setTimeout(()=>{if(n===audPick)importStatus('尚未收到音檔；若已選擇，請先存到這台裝置再選 / No file received: save locally and try again',true);},14000);});
+$('fi2').addEventListener('cancel',()=>{audPick++;importStatus('未選擇音檔 No audio file selected');});
+$('fi2').onchange=async e=>{const input=e.target,files=[...input.files];audPick++;if(audBusy){input.value='';return;}if(!files.length){importStatus('未收到音檔 No audio file received',true);return;}audBusy=true;try{await route(files);}catch(err){console.error(err);importStatus('匯入未完成，請重新選取檔案 / Import could not finish: please select the file again',true);}finally{input.value='';audBusy=false;}};
 ['drop','drop2'].forEach(id=>{['dragenter','dragover'].forEach(v=>$(id).addEventListener(v,e=>{e.preventDefault();$(id).classList.add('d')}));
  ['dragleave','drop'].forEach(v=>$(id).addEventListener(v,e=>{e.preventDefault();$(id).classList.remove('d')}));
  $(id).addEventListener('drop',e=>route([...e.dataTransfer.files]))});
